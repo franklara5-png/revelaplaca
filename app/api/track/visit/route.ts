@@ -11,6 +11,7 @@ import {
 } from "@/lib/track/agente";
 import { visitaRateLimitExcedido } from "@/lib/track/rate-limit";
 import { hashIp } from "@/lib/ip-hash";
+import { naoContarVisita } from "@/lib/track/nao-contar";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +96,10 @@ export async function POST(request: Request) {
   // Rede local/privada: eu mesmo, ou requisição interna. Conferido antes do
   // hash porque depois do hash o endereço não dá mais para inspecionar.
   if (ehEnderecoLocal(ip)) {
+    return NextResponse.json({ ok: true });
+  }
+  // Aparelho ou rede do Frank (ver lib/track/nao-contar.ts). Também antes do hash.
+  if (naoContarVisita(request.headers, ip)) {
     return NextResponse.json({ ok: true });
   }
 
