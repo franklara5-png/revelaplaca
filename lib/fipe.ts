@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { getCache } from "@vercel/functions";
+import { asc, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { fipeModelos, veiculos } from "@/db/schema";
 
@@ -24,36 +25,100 @@ function dbOk() {
   return Boolean(process.env.DATABASE_URL);
 }
 
+/**
+ * Cache da FIPE por marca (08/11/2026).
+ *
+ * As ~10 mil páginas de modelo são geradas na primeira visita (ISR). O Google
+ * abre páginas novas o dia todo e cada geração ia ao Neon: o banco ficou
+ * acordado 66% do tempo em novembro (projeção 122 de 100 CU-h no plano grátis,
+ * site fora por volta de 25/11). Agora cada marca é lida UMA vez (todas as
+ * linhas) e fica 7 dias no Runtime Cache da Vercel, compartilhado entre as
+ * funções; todas as leituras abaixo saem dessas linhas. A FIPE muda uma vez
+ * por mês. Para forçar releitura depois de importar, trocar VERSAO_CACHE.
+ */
+const VERSAO_CACHE = "v1";
+const TTL_CACHE_S = 7 * 24 * 3600;
+const naVercel = Boolean(process.env.VERCEL) && process.env.NODE_ENV !== "test";
+const memoria = new Map<string, { ate: number; valor: unknown }>();
+const cacheFipe = () => getCache({ namespace: "fipe" });
+
+async function lembrar<T>(
+  chave: string,
+  buscar: () => Promise<T>,
+  vazio: (valor: T) => boolean,
+): Promise<T> {
+  const k = `${VERSAO_CACHE}:${chave}`;
+  const local = memoria.get(k);
+  if (local && local.ate > Date.now()) return local.valor as T;
+  if (naVercel) {
+    try {
+      const guardado = await cacheFipe().get(k);
+      if (guardado != null) {
+        memoria.set(k, { ate: Date.now() + 3600_000, valor: guardado });
+        return guardado as T;
+      }
+    } catch {
+      // cache fora: vai ao banco, como antes
+    }
+  }
+  const valor = await buscar();
+  // Slug inexistente não é guardado: não deixa robô encher a memória com lixo.
+  if (!vazio(valor)) {
+    memoria.set(k, { ate: Date.now() + 3600_000, valor });
+    if (naVercel) {
+      await cacheFipe()
+        .set(k, valor, { ttl: TTL_CACHE_S, name: `fipe-${chave}` })
+        .catch(() => {});
+    }
+  }
+  return valor;
+}
+
+/** Todas as linhas da marca, do ano mais novo para o mais antigo. */
+function linhasDaMarca(slugMarca: string): Promise<FipeRegistro[]> {
+  return lembrar(
+    `marca:${slugMarca}`,
+    () =>
+      getDb()
+        .select()
+        .from(fipeModelos)
+        .where(eq(fipeModelos.slugMarca, slugMarca))
+        .orderBy(desc(fipeModelos.ano)),
+    (linhas) => linhas.length === 0,
+  );
+}
+
+const menor = (a: string, b: string) => (b < a ? b : a);
+
 export async function listarMarcas(): Promise<FipeMarca[]> {
   if (!dbOk()) return [];
 
-  const rows = await getDb()
-    .select({
-      slugMarca: fipeModelos.slugMarca,
-      marca: sql<string>`min(${fipeModelos.marca})`,
-      totalModelos: sql<number>`count(distinct ${fipeModelos.slugModelo})::int`,
-    })
-    .from(fipeModelos)
-    .groupBy(fipeModelos.slugMarca)
-    .orderBy(asc(sql`min(${fipeModelos.marca})`));
-
-  return rows;
+  return lembrar(
+    "marcas",
+    () =>
+      getDb()
+        .select({
+          slugMarca: fipeModelos.slugMarca,
+          marca: sql<string>`min(${fipeModelos.marca})`,
+          totalModelos: sql<number>`count(distinct ${fipeModelos.slugModelo})::int`,
+        })
+        .from(fipeModelos)
+        .groupBy(fipeModelos.slugMarca)
+        .orderBy(asc(sql`min(${fipeModelos.marca})`)),
+    (marcas) => marcas.length === 0,
+  );
 }
 
 export async function buscarMarca(slugMarca: string): Promise<FipeMarca | null> {
   if (!dbOk()) return null;
 
-  const [row] = await getDb()
-    .select({
-      slugMarca: fipeModelos.slugMarca,
-      marca: sql<string>`min(${fipeModelos.marca})`,
-      totalModelos: sql<number>`count(distinct ${fipeModelos.slugModelo})::int`,
-    })
-    .from(fipeModelos)
-    .where(eq(fipeModelos.slugMarca, slugMarca))
-    .groupBy(fipeModelos.slugMarca);
-
-  return row ?? null;
+  const linhas = await linhasDaMarca(slugMarca);
+  if (!linhas.length) return null;
+  return {
+    slugMarca,
+    marca: linhas.map((l) => l.marca).reduce(menor),
+    totalModelos: new Set(linhas.map((l) => l.slugModelo)).size,
+  };
 }
 
 export async function listarModelosPorMarca(
@@ -61,16 +126,17 @@ export async function listarModelosPorMarca(
 ): Promise<FipeModelo[]> {
   if (!dbOk()) return [];
 
-  return getDb()
-    .select({
-      slugModelo: fipeModelos.slugModelo,
-      modelo: sql<string>`min(${fipeModelos.modelo})`,
-      totalAnos: sql<number>`count(*)::int`,
-    })
-    .from(fipeModelos)
-    .where(eq(fipeModelos.slugMarca, slugMarca))
-    .groupBy(fipeModelos.slugModelo)
-    .orderBy(asc(sql`min(${fipeModelos.modelo})`));
+  const porModelo = new Map<string, FipeModelo>();
+  for (const l of await linhasDaMarca(slugMarca)) {
+    const atual = porModelo.get(l.slugModelo);
+    if (atual) {
+      atual.modelo = menor(atual.modelo, l.modelo);
+      atual.totalAnos += 1;
+    } else {
+      porModelo.set(l.slugModelo, { slugModelo: l.slugModelo, modelo: l.modelo, totalAnos: 1 });
+    }
+  }
+  return [...porModelo.values()].sort((a, b) => (a.modelo < b.modelo ? -1 : a.modelo > b.modelo ? 1 : 0));
 }
 
 export type DestaqueMarca = {
@@ -105,68 +171,32 @@ export async function resumirMarca(
 ): Promise<ResumoMarca | null> {
   if (!dbOk()) return null;
 
-  const db = getDb();
+  const linhas = await linhasDaMarca(slugMarca);
+  if (!linhas.length) return null;
 
-  const [agregado] = await db
-    .select({
-      totalModelos: sql<number>`count(distinct ${fipeModelos.slugModelo})::int`,
-      totalRegistros: sql<number>`count(*)::int`,
-      // 32000 e o marcador de 0 km: entra no preco, mas nao no intervalo de anos.
-      anoMin: sql<number | null>`min(${fipeModelos.ano}) filter (where ${fipeModelos.ano} <> ${ANO_ZERO_KM})`,
-      anoMax: sql<number | null>`max(${fipeModelos.ano}) filter (where ${fipeModelos.ano} <> ${ANO_ZERO_KM})`,
-      valorMin: sql<string | null>`min(${fipeModelos.valor})`,
-      valorMax: sql<string | null>`max(${fipeModelos.valor})`,
-      referencia: sql<string | null>`min(${fipeModelos.referencia})`,
-    })
-    .from(fipeModelos)
-    .where(eq(fipeModelos.slugMarca, slugMarca));
-
-  if (!agregado || agregado.totalRegistros === 0) return null;
-
-  const destaque = async (direcao: "asc" | "desc") => {
-    const [row] = await db
-      .select({
-        modelo: fipeModelos.modelo,
-        slugModelo: fipeModelos.slugModelo,
-        ano: fipeModelos.ano,
-        valor: fipeModelos.valor,
-      })
-      .from(fipeModelos)
-      .where(
-        and(
-          eq(fipeModelos.slugMarca, slugMarca),
-          sql`${fipeModelos.valor} is not null`,
-        ),
-      )
-      .orderBy(
-        direcao === "asc" ? asc(fipeModelos.valor) : desc(fipeModelos.valor),
-      )
-      .limit(1);
-
-    if (!row?.valor) return null;
-    return {
-      modelo: row.modelo,
-      slugModelo: row.slugModelo,
-      ano: row.ano,
-      valor: Number(row.valor),
-    };
-  };
-
-  const [maisBarato, maisCaro] = await Promise.all([
-    destaque("asc"),
-    destaque("desc"),
-  ]);
+  // 32000 e o marcador de 0 km: entra no preco, mas nao no intervalo de anos.
+  const anos = linhas.map((l) => l.ano).filter((a) => a !== ANO_ZERO_KM);
+  const comValor = linhas.filter((l) => l.valor != null);
+  const referencias = linhas.map((l) => l.referencia).filter((r): r is string => r != null);
+  const destaque = (l: FipeRegistro | undefined): DestaqueMarca | null =>
+    l && Number(l.valor)
+      ? { modelo: l.modelo, slugModelo: l.slugModelo, ano: l.ano, valor: Number(l.valor) }
+      : null;
+  const maisBarato = comValor.reduce<FipeRegistro | undefined>(
+    (m, l) => (!m || Number(l.valor) < Number(m.valor) ? l : m), undefined);
+  const maisCaro = comValor.reduce<FipeRegistro | undefined>(
+    (m, l) => (!m || Number(l.valor) > Number(m.valor) ? l : m), undefined);
 
   return {
-    totalModelos: agregado.totalModelos,
-    totalRegistros: agregado.totalRegistros,
-    anoMin: agregado.anoMin,
-    anoMax: agregado.anoMax,
-    valorMin: Number(agregado.valorMin ?? 0),
-    valorMax: Number(agregado.valorMax ?? 0),
-    referencia: agregado.referencia,
-    maisBarato,
-    maisCaro,
+    totalModelos: new Set(linhas.map((l) => l.slugModelo)).size,
+    totalRegistros: linhas.length,
+    anoMin: anos.length ? Math.min(...anos) : null,
+    anoMax: anos.length ? Math.max(...anos) : null,
+    valorMin: maisBarato ? Number(maisBarato.valor) : 0,
+    valorMax: maisCaro ? Number(maisCaro.valor) : 0,
+    referencia: referencias.length ? referencias.reduce(menor) : null,
+    maisBarato: destaque(maisBarato),
+    maisCaro: destaque(maisCaro),
   };
 }
 
@@ -176,21 +206,8 @@ export async function buscarModelo(
 ): Promise<{ marca: string; modelo: string } | null> {
   if (!dbOk()) return null;
 
-  const [row] = await getDb()
-    .select({
-      marca: fipeModelos.marca,
-      modelo: fipeModelos.modelo,
-    })
-    .from(fipeModelos)
-    .where(
-      and(
-        eq(fipeModelos.slugMarca, slugMarca),
-        eq(fipeModelos.slugModelo, slugModelo),
-      ),
-    )
-    .limit(1);
-
-  return row ?? null;
+  const row = (await linhasDaMarca(slugMarca)).find((l) => l.slugModelo === slugModelo);
+  return row ? { marca: row.marca, modelo: row.modelo } : null;
 }
 
 export async function listarPrecosModelo(
@@ -199,16 +216,8 @@ export async function listarPrecosModelo(
 ): Promise<FipeRegistro[]> {
   if (!dbOk()) return [];
 
-  return getDb()
-    .select()
-    .from(fipeModelos)
-    .where(
-      and(
-        eq(fipeModelos.slugMarca, slugMarca),
-        eq(fipeModelos.slugModelo, slugModelo),
-      ),
-    )
-    .orderBy(desc(fipeModelos.ano));
+  // Já vem do ano mais novo para o mais antigo.
+  return (await linhasDaMarca(slugMarca)).filter((l) => l.slugModelo === slugModelo);
 }
 
 export async function listarPlacasCacheadas(
