@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { Header, Footer, VisitTracker } from "@/components/layout";
 import { getDefaultMetadata } from "@/lib/seo";
 import "./globals.css";
+import ReportaErro from "./reporta-erro";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -35,7 +36,7 @@ export default function RootLayout({
         <Footer />
         <VisitTracker />
         <Analytics />
-      </body>
+      <ReportaErro /></body>
     </html>
   );
 }
