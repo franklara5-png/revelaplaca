@@ -16,9 +16,9 @@ export function Hero() {
       <div className="relative mx-auto max-w-5xl text-center">
         <p className="rp-section-eyebrow">{SITE_TAGLINE}</p>
         <h1 className="rp-heading-xl mt-4 text-rp-ink">
-          Revele o histórico
+          Consulte a placa e revele
           <br />
-          <span className="text-rp-primary">de qualquer veículo</span>
+          <span className="text-rp-primary">o histórico do veículo</span>
         </h1>
         <p className="rp-body mx-auto mt-6 max-w-2xl">{SITE_DESCRIPTION}</p>
 

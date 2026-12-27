@@ -60,7 +60,9 @@ export async function generateMetadata({ params }: Props) {
     : `Preços FIPE do ${info.marca} ${info.modelo} por ano e combustível. Consulte em ${SITE_NAME}.`;
 
   return getSeoMetadata({
-    title: `${info.marca} ${info.modelo} — Preço FIPE`,
+    title: est
+      ? `Tabela FIPE ${info.marca} ${info.modelo} ${est.anoAntigo === est.anoNovo ? est.anoNovo : `${est.anoAntigo} a ${est.anoNovo}`}: preço por ano`
+      : `Tabela FIPE ${info.marca} ${info.modelo}: preço por ano`,
     description: descricao,
     path: `/tabela-fipe/${slugMarca}/${slugModelo}`,
     keywords: [
@@ -135,7 +137,7 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
           ]}
         />
 
-        <h1 className="rp-section-heading">{nome}</h1>
+        <h1 className="rp-section-heading">Tabela FIPE {nome}</h1>
 
         {est ? (
           <p className="rp-body mt-4 max-w-3xl">

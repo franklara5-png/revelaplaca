@@ -6,7 +6,6 @@ import {
   ConsultaTurnstileGate,
   VehicleJsonLd,
 } from "@/components/consulta";
-import { FaqJsonLd } from "@/components/landing/faq";
 import { Placa3D } from "@/components/brand";
 import { getSeoMetadata } from "@/lib/seo";
 import { getSiteUrl, SITE_NAME } from "@/lib/site-url";
@@ -102,7 +101,6 @@ export default async function ConsultaVeicularPage({ params }: PageProps) {
   return (
     <>
       <VehicleJsonLd placa={placa} dados={dados} />
-      <FaqJsonLd />
       <div className="px-4 pb-24 pt-28">
         <div className="mx-auto max-w-3xl">
           <ConsultaResultado

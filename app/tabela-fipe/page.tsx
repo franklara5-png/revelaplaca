@@ -34,11 +34,7 @@ export default async function TabelaFipeIndexPage() {
         {marcas.length === 0 ? (
           <Card className="mt-10 text-center">
             <p className="text-sm text-rp-slate-600">
-              A base FIPE ainda não foi importada. Execute{" "}
-              <code className="rounded bg-rp-slate-100 px-1.5 py-0.5 text-xs">
-                npm run import:fipe
-              </code>{" "}
-              para popular o banco.
+              A tabela está sendo atualizada. Volte em alguns minutos.
             </p>
           </Card>
         ) : (

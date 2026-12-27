@@ -20,7 +20,6 @@ export function VehicleJsonLd({ placa, dados }: Props) {
     "@context": "https://schema.org",
     "@type": "Vehicle",
     name: nome,
-    vehicleIdentificationNumber: dados.chassiParcial ?? undefined,
     brand: dados.marca
       ? { "@type": "Brand", name: dados.marca }
       : undefined,
@@ -31,14 +30,6 @@ export function VehicleJsonLd({ placa, dados }: Props) {
       ? `${dados.anoFabricacao}`
       : undefined,
     vehicleModelDate: dados.anoModelo ? `${dados.anoModelo}` : undefined,
-    offers: dados.fipeValor
-      ? {
-          "@type": "Offer",
-          price: dados.fipeValor,
-          priceCurrency: "BRL",
-          url: `${siteUrl}/consulta/${placa}`,
-        }
-      : undefined,
     url: `${siteUrl}/consulta/${placa}`,
     description: `Consulta veicular da placa ${formatarPlaca(placa)}. Valor FIPE: ${formatarValorFipe(dados.fipeValor)}.`,
     publisher: {

@@ -16,10 +16,11 @@ import {
   getRelatorioProdutoJsonLd,
   getWebSiteJsonLd,
 } from "@/lib/seo";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site-url";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-url";
 
 export const metadata = getSeoMetadata({
-  title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+  // O titulo era so o slogan: "consultar placa" nao aparecia em lugar nenhum.
+  title: `Consultar placa grátis: histórico, leilão e FIPE | ${SITE_NAME}`,
   description: SITE_DESCRIPTION,
   path: "/",
   keywords: ["revelar placa", "consulta placa", "leilão carro", "histórico veicular"],
