@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, gte, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { siteVisits } from "@/db/schema";
+import { consultas, siteVisits, veiculos } from "@/db/schema";
 import {
   contarPagosSemRelatorio,
   obterMetricasDashboard,
@@ -32,6 +32,23 @@ export type HermesStats = {
   ipsLista: HermesIpEntry[];
   receita: number;
   pendencias: HermesPendencias;
+  /** Ausente quando a leitura falhou: o painel diz "não sei", não zero. */
+  consultas?: HermesConsultas;
+};
+
+/**
+ * Consultas de placa (27/12/2026, para a pergunta "como está o RevelaPlaca" do
+ * painel por voz). "Com veículo" = a placa consultada está na tabela `veiculos`,
+ * que só recebe linha quando o fornecedor devolve dado. É aproximação: placa
+ * que falhou e depois deu certo conta como devolvida. Serve para ver a consulta
+ * parar de devolver (crédito do fornecedor), não para auditoria.
+ */
+export type HermesConsultas = {
+  hoje: number;
+  comVeiculoHoje: number;
+  dias7: number;
+  comVeiculo7: number;
+  pagosHoje: number;
 };
 
 /**
@@ -60,7 +77,7 @@ export type HermesPendencias = {
 export async function getHermesStats(): Promise<HermesStats> {
   const db = getDb();
 
-  const [metricas, onlineRow, hojeRow, ultimaPorIp, viewsPorIp, pagosSemConsulta] =
+  const [metricas, onlineRow, hojeRow, ultimaPorIp, viewsPorIp, pagosSemConsulta, consultasRow] =
     await Promise.all([
     obterMetricasDashboard("hoje"),
     db
@@ -110,6 +127,21 @@ export async function getHermesStats(): Promise<HermesStats> {
       )
       .groupBy(siteVisits.ipHash),
     contarPagosSemRelatorio(),
+    db
+      .select({
+        hoje: sql<number>`count(*) filter (where ${consultas.criadaEm} >= ${INICIO_HOJE_SP})::int`,
+        comVeiculoHoje: sql<number>`count(*) filter (where ${consultas.criadaEm} >= ${INICIO_HOJE_SP} and ${veiculos.placa} is not null)::int`,
+        dias7: sql<number>`count(*)::int`,
+        comVeiculo7: sql<number>`count(*) filter (where ${veiculos.placa} is not null)::int`,
+      })
+      .from(consultas)
+      .leftJoin(veiculos, sql`${veiculos.placa} = ${consultas.placa}`)
+      .where(sql`${consultas.criadaEm} >= now() - interval '7 days'`)
+      .then((rows) => rows[0] ?? null)
+      .catch((e) => {
+        console.error("[hermes/stats] consultas", e);
+        return null;
+      }),
   ]);
 
   const viewsPorIpMap = new Map(
@@ -140,5 +172,8 @@ export async function getHermesStats(): Promise<HermesStats> {
     ipsLista,
     receita: metricas.receitaCentavos / 100,
     pendencias: { pagosSemConsulta },
+    ...(consultasRow
+      ? { consultas: { ...consultasRow, pagosHoje: metricas.pedidosPagos } }
+      : {}),
   };
 }
