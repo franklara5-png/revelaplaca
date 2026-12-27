@@ -4,6 +4,7 @@ import { getCache } from "@vercel/functions";
 import { asc, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { fipeModelos, veiculos } from "@/db/schema";
+import { slugify } from "@/lib/slug";
 
 export const FIPE_REVALIDATE_SECONDS = 86_400;
 
@@ -339,4 +340,199 @@ export function formatarValorFipe(valor: string | number | null | undefined): st
   const n = typeof valor === "number" ? valor : Number(valor);
   if (!Number.isFinite(n)) return "—";
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+// ─── Familias (27/12/2026) ────────────────────────────────────────────────
+//
+// A FIPE so tem a VERSAO ("ARGO DRIVE 1.0 6V Flex"). Quem busca digita o
+// modelo ("tabela fipe argo"), e o site nao tinha pagina para isso: eram 7.388
+// paginas de versao e nenhuma de modelo. A familia e a primeira palavra do nome
+// da versao; a pagina dela junta todas as versoes e mostra a faixa por ano.
+
+/**
+ * Nomes de modelo com duas palavras. Sem isto "Grand Siena" e "Santa Fe"
+ * virariam as paginas "Fiat Grand" e "Hyundai Santa" (conferido no banco em
+ * 27/12/2026: sao os unicos primeiros nomes que nao se sustentam sozinhos).
+ */
+const PREFIXOS_DE_DUAS_PALAVRAS = new Set([
+  "grand", "santa", "land", "le", "pt", "club", "space", "classe", "mini",
+]);
+
+/** Familias cujo nome a FIPE abrevia de varios jeitos ("Range R.", "R.Evoque"). */
+const NOMES_FIXOS: Record<string, string> = {
+  range: "Range Rover",
+  town: "Town & Country",
+};
+
+/** Texto da familia de uma versao: "ARGO", "Grand Siena", "Santa Fe". */
+function textoFamiliaDe(modelo: string): string {
+  const palavras = modelo.trim().split(/\s+/);
+  const primeira = (palavras[0] ?? "").replace(/[,;/]+$/, "");
+  if (PREFIXOS_DE_DUAS_PALAVRAS.has(primeira.toLowerCase()) && palavras[1]) {
+    // "Fe/GLS" -> "Fe": a barra separa versoes, nao faz parte do nome.
+    const segunda = palavras[1].split("/")[0].replace(/[,;]+$/, "");
+    if (segunda) return `${primeira} ${segunda}`;
+  }
+  return primeira;
+}
+
+/** Slug da familia de uma versao. */
+export function slugFamiliaDe(modelo: string): string {
+  return slugify(textoFamiliaDe(modelo));
+}
+
+export type FipeVersaoResumo = {
+  slugModelo: string;
+  modelo: string;
+  anoMin: number | null;
+  anoMax: number | null;
+  /** Valor do ano mais novo (fora 0 km), para dar uma nocao de preco. */
+  valorRecente: number | null;
+  temZeroKm: boolean;
+};
+
+export type FipeFaixaAno = {
+  ano: number;
+  versoes: number;
+  valorMin: number;
+  valorMax: number;
+};
+
+export type FipeFamilia = {
+  slugFamilia: string;
+  nome: string;
+  marca: string;
+  versoes: FipeVersaoResumo[];
+  porAno: FipeFaixaAno[];
+  anoMin: number | null;
+  anoMax: number | null;
+  valorMin: number;
+  valorMax: number;
+  temZeroKm: boolean;
+  referencia: string | null;
+  /**
+   * Familia de uma versao so nao ganha pagina propria: seria copia da pagina
+   * da versao. Tambem nao ganha quando o slug bate com o de uma versao.
+   */
+  temPagina: boolean;
+};
+
+/** "ARGO" e "Argo" sao a mesma familia: prefere a grafia que nao grita. */
+function nomeDaFamilia(slugFamilia: string, grafias: string[]): string {
+  const fixo = NOMES_FIXOS[slugFamilia];
+  if (fixo) return fixo;
+  const naoGritada = grafias.find((g) => g !== g.toUpperCase());
+  if (naoGritada) return naoGritada;
+  // A FIPE grita os modelos novos ("ARGO", "ONIX"). So baixa quando e palavra
+  // de 4+ letras com vogal: "HB20", "SW4", "CR-V" e "ASX" ficam como estao.
+  return grafias[0]
+    .split(" ")
+    .map((p) =>
+      /^[A-ZÀ-Ú]{4,}$/.test(p) && /[AEIOU]/.test(p)
+        ? p.charAt(0) + p.slice(1).toLowerCase()
+        : p,
+    )
+    .join(" ");
+}
+
+function montarFamilias(linhas: FipeRegistro[]): FipeFamilia[] {
+  const slugsDeVersao = new Set(linhas.map((l) => l.slugModelo));
+  const grupos = new Map<string, FipeRegistro[]>();
+  for (const l of linhas) {
+    const slug = slugFamiliaDe(l.modelo);
+    if (!slug) continue;
+    const grupo = grupos.get(slug);
+    if (grupo) grupo.push(l);
+    else grupos.set(slug, [l]);
+  }
+
+  const familias: FipeFamilia[] = [];
+  for (const [slugFamilia, grupo] of grupos) {
+    const porVersao = new Map<string, FipeRegistro[]>();
+    for (const l of grupo) {
+      const v = porVersao.get(l.slugModelo);
+      if (v) v.push(l);
+      else porVersao.set(l.slugModelo, [l]);
+    }
+
+    const versoes: FipeVersaoResumo[] = [...porVersao.entries()]
+      .map(([slugModelo, ls]) => {
+        const usados = ls.filter((l) => l.ano !== ANO_ZERO_KM);
+        const anos = usados.map((l) => l.ano);
+        const anoMax = anos.length ? Math.max(...anos) : null;
+        const recente = usados
+          .filter((l) => l.ano === anoMax)
+          .map((l) => Number(l.valor))
+          .filter((v) => Number.isFinite(v) && v > 0);
+        return {
+          slugModelo,
+          modelo: ls.map((l) => l.modelo).reduce(menor),
+          anoMin: anos.length ? Math.min(...anos) : null,
+          anoMax,
+          valorRecente: recente.length ? Math.max(...recente) : null,
+          temZeroKm: ls.some((l) => l.ano === ANO_ZERO_KM),
+        };
+      })
+      .sort((a, b) => (b.anoMax ?? 0) - (a.anoMax ?? 0) || a.modelo.localeCompare(b.modelo, "pt-BR"));
+
+    const faixas = new Map<number, { versoes: Set<string>; min: number; max: number }>();
+    for (const l of grupo) {
+      const valor = Number(l.valor);
+      if (l.ano === ANO_ZERO_KM || !Number.isFinite(valor) || valor <= 0) continue;
+      const f = faixas.get(l.ano);
+      if (f) {
+        f.versoes.add(l.slugModelo);
+        f.min = Math.min(f.min, valor);
+        f.max = Math.max(f.max, valor);
+      } else {
+        faixas.set(l.ano, { versoes: new Set([l.slugModelo]), min: valor, max: valor });
+      }
+    }
+    const porAno: FipeFaixaAno[] = [...faixas.entries()]
+      .map(([ano, f]) => ({ ano, versoes: f.versoes.size, valorMin: f.min, valorMax: f.max }))
+      .sort((a, b) => b.ano - a.ano);
+
+    const referencias = grupo.map((l) => l.referencia).filter((r): r is string => r != null);
+
+    familias.push({
+      slugFamilia,
+      nome: nomeDaFamilia(slugFamilia, grupo.map((l) => textoFamiliaDe(l.modelo))),
+      marca: grupo.map((l) => l.marca).reduce(menor),
+      versoes,
+      porAno,
+      anoMin: porAno.length ? porAno[porAno.length - 1].ano : null,
+      anoMax: porAno.length ? porAno[0].ano : null,
+      valorMin: porAno.length ? Math.min(...porAno.map((p) => p.valorMin)) : 0,
+      valorMax: porAno.length ? Math.max(...porAno.map((p) => p.valorMax)) : 0,
+      temZeroKm: grupo.some((l) => l.ano === ANO_ZERO_KM),
+      referencia: referencias.length ? referencias.reduce(menor) : null,
+      temPagina: versoes.length >= 2 && !slugsDeVersao.has(slugFamilia),
+    });
+  }
+
+  return familias.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+export async function listarFamilias(slugMarca: string): Promise<FipeFamilia[]> {
+  if (!dbOk()) return [];
+  return montarFamilias(await linhasDaMarca(slugMarca));
+}
+
+/** So devolve familia que tem pagina propria (2+ versoes, sem bater com versao). */
+export async function buscarFamilia(
+  slugMarca: string,
+  slugFamilia: string,
+): Promise<FipeFamilia | null> {
+  const familia = (await listarFamilias(slugMarca)).find(
+    (f) => f.slugFamilia === slugFamilia,
+  );
+  return familia?.temPagina ? familia : null;
+}
+
+/** Endereco da familia de uma versao: a pagina da familia, ou nada. */
+export async function familiaDaVersao(
+  slugMarca: string,
+  modelo: string,
+): Promise<FipeFamilia | null> {
+  return buscarFamilia(slugMarca, slugFamiliaDe(modelo));
 }

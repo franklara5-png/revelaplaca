@@ -4,13 +4,18 @@ import { notFound } from "next/navigation";
 import {
   FipeBreadcrumb,
   FipeConsultaCta,
+  FipeFamiliaView,
   FipeGuiasCompra,
+  descricaoFamilia,
+  tituloFamilia,
 } from "@/components/fipe";
 import { Card } from "@/components/ui";
 import { getSeoMetadata } from "@/lib/seo";
 import {
+  buscarFamilia,
   buscarModelo,
   calcularEstatisticasModelo,
+  familiaDaVersao,
   formatarAnoFipe,
   formatarValorFipe,
   listarModelosPorMarca,
@@ -41,7 +46,22 @@ export async function generateMetadata({ params }: Props) {
   const { marca: slugMarca, modelo: slugModelo } = await params;
   const info = await buscarModelo(slugMarca, slugModelo);
 
+  // Este segmento atende dois enderecos: a VERSAO (argo-drive-1-0-6v-flex) e
+  // o MODELO/familia (argo), que junta as versoes. A versao tem precedencia.
   if (!info) {
+    const familia = await buscarFamilia(slugMarca, slugModelo);
+    if (familia) {
+      return getSeoMetadata({
+        title: tituloFamilia(familia),
+        description: descricaoFamilia(familia),
+        path: `/tabela-fipe/${slugMarca}/${slugModelo}`,
+        keywords: [
+          `tabela fipe ${familia.nome}`,
+          `fipe ${familia.nome}`,
+          `preço ${familia.marca} ${familia.nome}`,
+        ],
+      });
+    }
     return getSeoMetadata({
       title: "Modelo não encontrado",
       description: "Modelo FIPE não encontrado.",
@@ -77,7 +97,11 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
   const { marca: slugMarca, modelo: slugModelo } = await params;
   const info = await buscarModelo(slugMarca, slugModelo);
 
-  if (!info) notFound();
+  if (!info) {
+    const familiaPagina = await buscarFamilia(slugMarca, slugModelo);
+    if (!familiaPagina) notFound();
+    return <FipeFamiliaView slugMarca={slugMarca} familia={familiaPagina} />;
+  }
 
   const precos = await listarPrecosModelo(slugMarca, slugModelo);
   const est = calcularEstatisticasModelo(precos);
@@ -88,9 +112,22 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
 
   // Modelos vizinhos da mesma marca: tira a pagina do beco sem saida e dá ao
   // crawler um caminho lateral em vez de so subir no breadcrumb.
-  const irmaos = (await listarModelosPorMarca(slugMarca))
-    .filter((m) => m.slugModelo !== slugModelo)
-    .slice(0, 8);
+  // Primeiro as outras versoes do MESMO carro; so cai nos vizinhos da marca
+  // quando a versao e unica.
+  const familia = await familiaDaVersao(slugMarca, info.modelo);
+  const irmaos = familia
+    ? familia.versoes
+        .filter((v) => v.slugModelo !== slugModelo)
+        .slice(0, 12)
+        .map((v) => ({
+          slugModelo: v.slugModelo,
+          modelo: v.modelo,
+          totalAnos:
+            v.anoMin && v.anoMax ? v.anoMax - v.anoMin + 1 : 1,
+        }))
+    : (await listarModelosPorMarca(slugMarca))
+        .filter((m) => m.slugModelo !== slugModelo)
+        .slice(0, 8);
 
   const faqs = est
     ? [
@@ -133,6 +170,14 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
           items={[
             { label: "Tabela FIPE", href: "/tabela-fipe" },
             { label: info.marca, href: `/tabela-fipe/${slugMarca}` },
+            ...(familia
+              ? [
+                  {
+                    label: familia.nome,
+                    href: `/tabela-fipe/${slugMarca}/${familia.slugFamilia}`,
+                  },
+                ]
+              : []),
             { label: info.modelo },
           ]}
         />
@@ -267,8 +312,19 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
         {irmaos.length > 0 && (
           <section className="mt-12">
             <h2 className="rp-section-heading text-2xl">
-              Outros modelos {info.marca}
+              {familia ? `Outras versões do ${familia.nome}` : `Outros modelos ${info.marca}`}
             </h2>
+            {familia && (
+              <p className="mt-3 text-sm text-rp-slate-600">
+                <Link
+                  href={`/tabela-fipe/${slugMarca}/${familia.slugFamilia}`}
+                  className="font-semibold text-rp-primary-700 hover:underline"
+                >
+                  Ver a tabela FIPE de todas as {familia.versoes.length} versões do{" "}
+                  {info.marca} {familia.nome}
+                </Link>
+              </p>
+            )}
             <ul className="mt-6 grid gap-2 sm:grid-cols-2">
               {irmaos.map((m) => (
                 <li key={m.slugModelo}>
@@ -279,9 +335,11 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
                     <span className="font-medium text-rp-slate-900">
                       {m.modelo}
                     </span>
-                    <span className="text-rp-slate-500">
-                      {m.totalAnos} {m.totalAnos === 1 ? "ano" : "anos"}
-                    </span>
+                    {!familia && (
+                      <span className="text-rp-slate-500">
+                        {m.totalAnos} {m.totalAnos === 1 ? "ano" : "anos"}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}

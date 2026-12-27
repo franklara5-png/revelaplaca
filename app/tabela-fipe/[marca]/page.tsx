@@ -6,7 +6,7 @@ import {
   buscarMarca,
   formatarAnoFipe,
   formatarValorFipe,
-  listarModelosPorMarca,
+  listarFamilias,
   resumirMarca,
 } from "@/lib/fipe";
 import { SITE_NAME } from "@/lib/site-url";
@@ -60,8 +60,8 @@ export default async function TabelaFipeMarcaPage({ params }: Props) {
 
   if (!marca) notFound();
 
-  const [modelos, resumo] = await Promise.all([
-    listarModelosPorMarca(slugMarca),
+  const [familias, resumo] = await Promise.all([
+    listarFamilias(slugMarca),
     resumirMarca(slugMarca),
   ]);
 
@@ -148,19 +148,39 @@ export default async function TabelaFipeMarcaPage({ params }: Props) {
           Todos os modelos {marca.marca}
         </h2>
 
-        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-          {modelos.map((modelo) => (
-            <li key={modelo.slugModelo}>
+        {/* Agrupado por modelo (27/12/2026). Antes era uma lista plana de ate
+            586 versoes; quem procurava "Argo" tinha de achar entre dezenas de
+            linhas "ARGO ... 1.0 6V Flex". Cada cartao leva a pagina do modelo,
+            que lista as versoes. Modelo de versao unica vai direto a ela. */}
+        <p className="mt-3 text-sm text-rp-slate-600">
+          {familias.length} {familias.length === 1 ? "modelo" : "modelos"}. Escolha
+          um para ver as versões e o preço por ano.
+        </p>
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {familias.map((f) => (
+            <li key={f.slugFamilia}>
               <Link
-                href={`/tabela-fipe/${slugMarca}/${modelo.slugModelo}`}
-                className="rp-card flex items-center justify-between p-4"
+                href={`/tabela-fipe/${slugMarca}/${f.temPagina ? f.slugFamilia : f.versoes[0].slugModelo}`}
+                className="rp-card block p-4"
               >
-                <span className="font-semibold text-rp-slate-900">
-                  {modelo.modelo}
+                <span className="block font-semibold text-rp-slate-900">
+                  {f.temPagina ? f.nome : f.versoes[0].modelo}
                 </span>
-                <span className="shrink-0 pl-3 text-sm text-rp-slate-500">
-                  {modelo.totalAnos} {modelo.totalAnos === 1 ? "ano" : "anos"}
+                <span className="mt-1 block text-xs text-rp-slate-500">
+                  {f.versoes.length} {f.versoes.length === 1 ? "versão" : "versões"}
+                  {f.anoMin && f.anoMax
+                    ? f.anoMin === f.anoMax
+                      ? ` · ${f.anoMax}`
+                      : ` · ${f.anoMin} a ${f.anoMax}`
+                    : ""}
                 </span>
+                {f.valorMax > 0 && (
+                  <span className="mt-2 block text-sm font-semibold text-rp-primary-900">
+                    {f.valorMin === f.valorMax
+                      ? formatarValorFipe(f.valorMin)
+                      : `${formatarValorFipe(f.valorMin)} a ${formatarValorFipe(f.valorMax)}`}
+                  </span>
+                )}
               </Link>
             </li>
           ))}
