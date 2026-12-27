@@ -7,7 +7,7 @@ import {
   Receipt,
   AlertTriangle,
 } from "lucide-react";
-import { Card, StatusBadge } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { CtaRelatorioLink } from "@/components/consulta/cta-relatorio-link";
 import type { ConsultaBasica } from "@/lib/fornecedores/types";
 import { PRECO_RELATORIO_TEXTO } from "@/lib/constants/pagamento";
@@ -58,19 +58,20 @@ export function IndiceRisco({ placa, dados }: Props) {
               <item.icon className="h-4 w-4 text-rp-primary-700" />
               {item.label}
             </span>
-            <StatusBadge
-              variant="ok"
-              className="select-none blur-sm"
-              aria-hidden
-            />
+            {/* Antes era um selo "ok" borrado: sugeria que estava tudo limpo
+                sem ninguem ter verificado nada. */}
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rp-slate-500">
+              <Lock className="h-3.5 w-3.5" aria-hidden />
+              No relatório
+            </span>
           </li>
         ))}
       </ul>
 
-      <div className="mt-6 hidden rounded-2xl bg-rp-primary-900 p-4 text-white sm:block">
+      <div className="mt-6 rounded-2xl bg-rp-primary-900 p-4 text-white">
         <p className="font-semibold">Relatório completo — {PRECO_RELATORIO_TEXTO}</p>
         <p className="mt-1 text-sm text-rp-primary-100">
-          Pagamento via Pix ou cartão. Acesso imediato por link, sem cadastro.
+          Pagamento via Pix ou cartão. O link do relatório chega na tela e no seu e-mail, sem cadastro.
         </p>
         <CtaRelatorioLink
           placa={placa}

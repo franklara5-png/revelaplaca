@@ -85,6 +85,15 @@ export function Header() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link
+                  href="/painel"
+                  className="block rounded-xl px-3 py-2.5 text-sm font-medium text-rp-ink hover:bg-rp-slate-50"
+                  onClick={() => setOpen(false)}
+                >
+                  Entrar / Minha conta
+                </Link>
+              </li>
               <li className="pt-2">
                 <Button asChild className="w-full">
                   <Link href="/#consultar" onClick={() => setOpen(false)}>

@@ -23,13 +23,23 @@
   --rp-primary-100: 219 239 242;
   --rp-primary-50: 240 249 250;
   --rp-slate-900: var(--rp-ink);
+  --rp-slate-800: 30 41 59;
+  --rp-slate-700: 51 65 85;
   --rp-slate-600: 71 85 105;
+  --rp-slate-500: 100 116 139;
   --rp-slate-400: 148 163 184;
+  --rp-slate-300: 203 213 225;
+  --rp-slate-200: 226 232 240;
   --rp-slate-100: 241 245 249;
   --rp-slate-50: var(--rp-bg);
   --rp-emerald-500: var(--rp-success);
   --rp-amber-500: var(--rp-warning);
   --rp-red-500: var(--rp-danger);
+  --rp-red-600: 185 28 28;
+  --rp-red-200: 254 202 202;
+  --rp-red-50: 254 242 242;
+  --rp-emerald-700: 21 128 61;
+  --rp-primary-200: 178 222 228;
 
   --rp-shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px rgb(15 23 42 / 0.06);
   --rp-shadow-card-hover: 0 2px 4px rgb(15 23 42 / 0.06), 0 12px 32px rgb(15 23 42 / 0.1);
@@ -57,13 +67,23 @@
   --color-rp-primary-100: rgb(var(--rp-primary-100));
   --color-rp-primary-50: rgb(var(--rp-primary-50));
   --color-rp-slate-900: rgb(var(--rp-slate-900));
+  --color-rp-slate-800: rgb(var(--rp-slate-800));
+  --color-rp-slate-700: rgb(var(--rp-slate-700));
   --color-rp-slate-600: rgb(var(--rp-slate-600));
+  --color-rp-slate-500: rgb(var(--rp-slate-500));
   --color-rp-slate-400: rgb(var(--rp-slate-400));
+  --color-rp-slate-300: rgb(var(--rp-slate-300));
+  --color-rp-slate-200: rgb(var(--rp-slate-200));
   --color-rp-slate-100: rgb(var(--rp-slate-100));
   --color-rp-slate-50: rgb(var(--rp-slate-50));
   --color-rp-emerald-500: rgb(var(--rp-emerald-500));
   --color-rp-amber-500: rgb(var(--rp-amber-500));
   --color-rp-red-500: rgb(var(--rp-red-500));
+  --color-rp-red-600: rgb(var(--rp-red-600));
+  --color-rp-red-200: rgb(var(--rp-red-200));
+  --color-rp-red-50: rgb(var(--rp-red-50));
+  --color-rp-emerald-700: rgb(var(--rp-emerald-700));
+  --color-rp-primary-200: rgb(var(--rp-primary-200));
 }
 
 /* As classes .rp-* precisam viver em @layer components.

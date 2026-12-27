@@ -10,7 +10,10 @@ export const metadata: Metadata = getSeoMetadata({
   noindex: true,
 });
 
-export default function LoginPage() {
+type Props = { searchParams: Promise<{ senha?: string }> };
+
+export default async function LoginPage({ searchParams }: Props) {
+  const senhaAlterada = (await searchParams).senha === "alterada";
   // pt-28 e o vao do cabecalho, que e fixed: com py-16 o titulo passava por
   // baixo dele. O padding e respeitado pela centralizacao do flex, entao o
   // conteudo nunca sobe alem dele.
@@ -23,6 +26,15 @@ export default function LoginPage() {
             Acesse seus relatórios e seu histórico de consultas
           </p>
         </div>
+
+        {senhaAlterada && (
+          <p
+            role="status"
+            className="rounded-2xl border border-rp-primary-100 bg-rp-primary-50 px-4 py-3 text-center text-sm font-medium text-rp-primary-900"
+          >
+            Senha alterada. Entre com a senha nova.
+          </p>
+        )}
 
         <GoogleLoginButton />
 

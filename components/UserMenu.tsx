@@ -69,7 +69,11 @@ export function UserMenu() {
             Minha conta
           </Link>
           <button
-            onClick={() => signOut()}
+            onClick={() =>
+              // Recarga inteira de proposito: limpa a sessao que ficou na memoria.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              signOut({ fetchOptions: { onSuccess: () => window.location.assign("/") } })
+            }
             className="w-full flex items-center gap-2 px-4 py-2 text-sm text-rp-red-500 hover:bg-rp-red-50"
           >
             <LogOut className="w-4 h-4" />
