@@ -8,6 +8,7 @@ import {
   lerMarcasConcluidas,
   marcarMarcaConcluida,
   ordenarPorProcura,
+  reiniciarCicloSeVencido,
 } from "@/lib/fipe-import";
 
 export const runtime = "nodejs";
@@ -31,9 +32,17 @@ export async function GET(request: Request) {
     buscarMarcas(cota),
     lerMarcasConcluidas(db),
   ]);
-  const pendentes = ordenarPorProcura(
+  let pendentes = ordenarPorProcura(
     marcas.filter((m) => !feitas.has(m.codigo)),
   );
+
+  // Volta completa e ja antiga: recomeca, para os precos acompanharem a FIPE
+  // (que muda todo mes) e o historico ganhar um mes novo.
+  let cicloReiniciado = false;
+  if (pendentes.length === 0 && marcas.length > 0) {
+    cicloReiniciado = await reiniciarCicloSeVencido(db);
+    if (cicloReiniciado) pendentes = ordenarPorProcura(marcas);
+  }
 
   let marcasConcluidas = 0;
   let registrosInseridos = 0;
@@ -74,6 +83,7 @@ export async function GET(request: Request) {
     registrosInseridos,
     erros,
     cotaEsgotada,
+    cicloReiniciado,
     duracaoMs: Date.now() - inicio,
   });
 }

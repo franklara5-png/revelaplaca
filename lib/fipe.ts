@@ -4,6 +4,7 @@ import { getCache } from "@vercel/functions";
 import { asc, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { fipeModelos, veiculos } from "@/db/schema";
+import { rotuloDoMes } from "@/lib/fipe-referencia";
 import { slugify } from "@/lib/slug";
 
 export const FIPE_REVALIDATE_SECONDS = 86_400;
@@ -381,6 +382,9 @@ export function slugFamiliaDe(modelo: string): string {
   return slugify(textoFamiliaDe(modelo));
 }
 
+/** Ano com menos versoes que isto nao ganha pagina propria. */
+const MIN_VERSOES_PAGINA_ANO = 2;
+
 export type FipeVersaoResumo = {
   slugModelo: string;
   modelo: string;
@@ -410,6 +414,12 @@ export type FipeFamilia = {
   valorMax: number;
   temZeroKm: boolean;
   referencia: string | null;
+  /**
+   * Anos (e 32000 = 0 km) que tem pagina propria: "Tabela FIPE Fiat Argo 2020".
+   * So entra o ano com 2+ versoes; com uma so, a pagina seria copia de uma
+   * linha da pagina da versao.
+   */
+  anosComPagina: number[];
   /**
    * Familia de uma versao so nao ganha pagina propria: seria copia da pagina
    * da versao. Tambem nao ganha quando o slug bate com o de uma versao.
@@ -493,6 +503,15 @@ function montarFamilias(linhas: FipeRegistro[]): FipeFamilia[] {
       .sort((a, b) => b.ano - a.ano);
 
     const referencias = grupo.map((l) => l.referencia).filter((r): r is string => r != null);
+    const temPagina = versoes.length >= 2 && !slugsDeVersao.has(slugFamilia);
+
+    const versoesPorAno = new Map<number, Set<string>>();
+    for (const l of grupo) {
+      if (!(Number(l.valor) > 0)) continue;
+      const v = versoesPorAno.get(l.ano);
+      if (v) v.add(l.slugModelo);
+      else versoesPorAno.set(l.ano, new Set([l.slugModelo]));
+    }
 
     familias.push({
       slugFamilia,
@@ -506,7 +525,13 @@ function montarFamilias(linhas: FipeRegistro[]): FipeFamilia[] {
       valorMax: porAno.length ? Math.max(...porAno.map((p) => p.valorMax)) : 0,
       temZeroKm: grupo.some((l) => l.ano === ANO_ZERO_KM),
       referencia: referencias.length ? referencias.reduce(menor) : null,
-      temPagina: versoes.length >= 2 && !slugsDeVersao.has(slugFamilia),
+      anosComPagina: temPagina
+        ? [...versoesPorAno.entries()]
+            .filter(([, v]) => v.size >= MIN_VERSOES_PAGINA_ANO)
+            .map(([ano]) => ano)
+            .sort((a, b) => b - a)
+        : [],
+      temPagina,
     });
   }
 
@@ -535,4 +560,195 @@ export async function familiaDaVersao(
   modelo: string,
 ): Promise<FipeFamilia | null> {
   return buscarFamilia(slugMarca, slugFamiliaDe(modelo));
+}
+
+// ─── Pagina por ano (27/12/2026) ──────────────────────────────────────────
+//
+// "tabela fipe argo 2020" e como muita gente busca. A pagina do ano lista as
+// versoes daquele ano-modelo, com o preco de cada uma. Sai das mesmas linhas
+// da marca que ja estao em cache: nao custa ida nova ao banco.
+
+/** Trecho do endereco: 2020 -> "2020", 0 km -> "0-km". */
+export function slugAnoFipe(ano: number): string {
+  return ano === ANO_ZERO_KM ? "0-km" : String(ano);
+}
+
+/** Inverso de slugAnoFipe. Qualquer outra coisa devolve null (vira 404). */
+export function anoDoSlug(slug: string): number | null {
+  if (slug === "0-km") return ANO_ZERO_KM;
+  if (!/^(19|20)\d{2}$/.test(slug)) return null;
+  return Number(slug);
+}
+
+export type FipeLinhaAno = {
+  slugModelo: string;
+  modelo: string;
+  combustivel: string;
+  valor: number;
+  codigo: string;
+};
+
+export type FipeFamiliaAno = {
+  familia: FipeFamilia;
+  ano: number;
+  /** Do mais barato para o mais caro. */
+  linhas: FipeLinhaAno[];
+  versoes: number;
+  valorMin: number;
+  valorMax: number;
+  /** Ano-modelo vizinho, para comparar preco. Nulo no 0 km e nas pontas. */
+  anterior: FipeFaixaAno | null;
+  seguinte: FipeFaixaAno | null;
+  /** Meses de referencia das linhas (a importacao leva semanas; pode ter 2). */
+  referencias: string[];
+};
+
+export function montarFamiliaAno(
+  familia: FipeFamilia,
+  linhasMarca: FipeRegistro[],
+  ano: number,
+): FipeFamiliaAno | null {
+  if (!familia.anosComPagina.includes(ano)) return null;
+
+  const doAno = linhasMarca.filter(
+    (l) =>
+      l.ano === ano &&
+      Number(l.valor) > 0 &&
+      slugFamiliaDe(l.modelo) === familia.slugFamilia,
+  );
+  if (!doAno.length) return null;
+
+  const linhas: FipeLinhaAno[] = doAno
+    .map((l) => ({
+      slugModelo: l.slugModelo,
+      modelo: l.modelo,
+      combustivel: l.combustivel,
+      valor: Number(l.valor),
+      codigo: l.codigo,
+    }))
+    .sort((a, b) => a.valor - b.valor || a.modelo.localeCompare(b.modelo, "pt-BR"));
+
+  const vizinho = (delta: number) =>
+    ano === ANO_ZERO_KM
+      ? null
+      : (familia.porAno.find((p) => p.ano === ano + delta) ?? null);
+
+  return {
+    familia,
+    ano,
+    linhas,
+    versoes: new Set(linhas.map((l) => l.slugModelo)).size,
+    valorMin: linhas[0].valor,
+    valorMax: linhas[linhas.length - 1].valor,
+    anterior: vizinho(-1),
+    seguinte: vizinho(1),
+    referencias: [
+      ...new Set(doAno.map((l) => l.referencia).filter((r): r is string => r != null)),
+    ],
+  };
+}
+
+export async function buscarFamiliaAno(
+  slugMarca: string,
+  slugFamilia: string,
+  ano: number,
+): Promise<FipeFamiliaAno | null> {
+  const familia = await buscarFamilia(slugMarca, slugFamilia);
+  if (!familia) return null;
+  return montarFamiliaAno(familia, await linhasDaMarca(slugMarca), ano);
+}
+
+// ─── Historico mes a mes (27/12/2026) ─────────────────────────────────────
+//
+// `fipe_historico` guarda um valor por mes. So aparece na pagina quando o
+// mesmo ano/combustivel tem 2+ meses guardados.
+
+export type FipeHistoricoLinha = {
+  codigo: string;
+  ano: number;
+  combustivel: string;
+  mes: string;
+  valor: number;
+};
+
+/** Historico da marca inteira, so das chaves com 2+ meses. Uma ida ao banco por semana. */
+function historicoDaMarca(slugMarca: string): Promise<FipeHistoricoLinha[]> {
+  return lembrar(
+    `hist:${slugMarca}`,
+    async () => {
+      const r = await getDb().execute(sql`
+        select h.codigo, h.ano, h.combustivel, h.mes, h.valor::float8 as valor
+        from (
+          select codigo, ano, combustivel, mes, valor,
+                 count(*) over (partition by codigo, ano, combustivel) as meses
+          from fipe_historico
+          where codigo in (select codigo from fipe_modelos where slug_marca = ${slugMarca})
+        ) h
+        where h.meses > 1
+        order by h.mes`);
+      return r.rows as FipeHistoricoLinha[];
+    },
+    // Lista vazia e resposta valida (marca sem historico ainda): guarda tambem,
+    // senao cada pagina gerada iria ao banco perguntar de novo.
+    () => false,
+  );
+}
+
+export type FipeVariacaoMes = {
+  ano: number;
+  combustivel: string;
+  mesDe: string;
+  valorDe: number;
+  mesPara: string;
+  valorPara: number;
+  /** Positivo = subiu. */
+  variacaoPercentual: number;
+};
+
+/** Do mes mais antigo guardado ao mais novo, por ano/combustivel do modelo. */
+export function calcularVariacoesMensais(
+  precos: Pick<FipeRegistro, "codigo" | "ano" | "combustivel">[],
+  historico: FipeHistoricoLinha[],
+): FipeVariacaoMes[] {
+  const chave = (l: { codigo: string; ano: number; combustivel: string }) =>
+    `${l.codigo}|${l.ano}|${l.combustivel}`;
+  const porChave = new Map<string, FipeHistoricoLinha[]>();
+  for (const h of historico) {
+    const lista = porChave.get(chave(h));
+    if (lista) lista.push(h);
+    else porChave.set(chave(h), [h]);
+  }
+
+  const saida: FipeVariacaoMes[] = [];
+  for (const p of precos) {
+    const meses = (porChave.get(chave(p)) ?? [])
+      .filter((h) => h.valor > 0)
+      .sort((a, b) => (a.mes < b.mes ? -1 : 1));
+    if (meses.length < 2) continue;
+    const de = meses[0];
+    const para = meses[meses.length - 1];
+    saida.push({
+      ano: p.ano,
+      combustivel: p.combustivel,
+      mesDe: rotuloDoMes(de.mes),
+      valorDe: de.valor,
+      mesPara: rotuloDoMes(para.mes),
+      valorPara: para.valor,
+      variacaoPercentual: ((para.valor - de.valor) / de.valor) * 100,
+    });
+  }
+  return saida;
+}
+
+export async function listarVariacoesMensais(
+  slugMarca: string,
+  precos: FipeRegistro[],
+): Promise<FipeVariacaoMes[]> {
+  if (!dbOk()) return [];
+  try {
+    return calcularVariacoesMensais(precos, await historicoDaMarca(slugMarca));
+  } catch {
+    // Historico e enfeite: se a leitura falhar, a pagina de preco sai sem ele.
+    return [];
+  }
 }

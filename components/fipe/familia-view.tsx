@@ -2,7 +2,9 @@ import Link from "next/link";
 import { jsonLdSeguro } from "@/lib/json-ld";
 import { Card } from "@/components/ui";
 import {
+  ANO_ZERO_KM,
   formatarValorFipe,
+  slugAnoFipe,
   type FipeFamilia,
 } from "@/lib/fipe";
 import { FipeBreadcrumb } from "./breadcrumb";
@@ -168,7 +170,18 @@ export function FipeFamiliaView({ slugMarca, familia: f }: Props) {
                   <tbody>
                     {f.porAno.map((a) => (
                       <tr key={a.ano} className="border-b border-rp-slate-100 last:border-0">
-                        <td className="px-6 py-4 font-medium text-rp-slate-900">{a.ano}</td>
+                        <td className="px-6 py-4 font-medium text-rp-slate-900">
+                          {f.anosComPagina.includes(a.ano) ? (
+                            <Link
+                              href={`/tabela-fipe/${slugMarca}/${f.slugFamilia}/${slugAnoFipe(a.ano)}`}
+                              className="text-rp-primary-700 hover:underline"
+                            >
+                              {f.nome} {a.ano}
+                            </Link>
+                          ) : (
+                            a.ano
+                          )}
+                        </td>
                         <td className="px-4 py-4 font-semibold text-rp-primary-900">
                           {formatarValorFipe(a.valorMin)}
                         </td>
@@ -182,6 +195,16 @@ export function FipeFamiliaView({ slugMarca, familia: f }: Props) {
                 </table>
               </div>
             </Card>
+            {f.anosComPagina.includes(ANO_ZERO_KM) && (
+              <p className="mt-4 text-sm text-rp-slate-600">
+                <Link
+                  href={`/tabela-fipe/${slugMarca}/${f.slugFamilia}/${slugAnoFipe(ANO_ZERO_KM)}`}
+                  className="font-semibold text-rp-primary-700 hover:underline"
+                >
+                  Ver a tabela FIPE do {nome} 0 km
+                </Link>
+              </p>
+            )}
           </>
         )}
 

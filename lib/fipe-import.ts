@@ -10,7 +10,13 @@
  */
 import type { NeonHttpDatabase } from "drizzle-orm/neon-http";
 import { eq, sql } from "drizzle-orm";
-import { fipeModelos, fipeImportModelos, fipeImportProgresso } from "@/db/schema";
+import {
+  fipeHistorico,
+  fipeModelos,
+  fipeImportModelos,
+  fipeImportProgresso,
+} from "@/db/schema";
+import { mesDaReferencia } from "@/lib/fipe-referencia";
 import { slugify } from "@/lib/slug";
 import { MARCAS_POPULARES } from "@/lib/constants/marcas-populares";
 
@@ -213,6 +219,75 @@ export async function salvarLote(
         slugModelo: sql`excluded.slug_modelo`,
       },
     });
+
+  // O insert acima sobrescreve o valor do mes anterior. O historico guarda um
+  // valor por mes: e o que permite mostrar se o carro subiu ou caiu.
+  const historico = linhasDeHistorico(lote);
+  if (historico.length === 0) return;
+  await db
+    .insert(fipeHistorico)
+    .values(historico)
+    .onConflictDoUpdate({
+      target: [
+        fipeHistorico.codigo,
+        fipeHistorico.ano,
+        fipeHistorico.combustivel,
+        fipeHistorico.mes,
+      ],
+      set: { valor: sql`excluded.valor` },
+    });
+}
+
+export type LinhaHistorico = typeof fipeHistorico.$inferInsert;
+
+/**
+ * Linhas do historico de um lote: so as que tem valor e mes reconhecivel, e
+ * uma por chave (duas linhas com a mesma chave no mesmo INSERT derrubam o
+ * ON CONFLICT do Postgres).
+ */
+export function linhasDeHistorico(lote: LinhaFipe[]): LinhaHistorico[] {
+  const porChave = new Map<string, LinhaHistorico>();
+  for (const l of lote) {
+    const mes = mesDaReferencia(l.referencia);
+    if (!mes || !l.valor || !(Number(l.valor) > 0)) continue;
+    const combustivel = l.combustivel ?? "";
+    porChave.set(`${l.codigo}|${l.ano}|${combustivel}|${mes}`, {
+      codigo: l.codigo,
+      ano: l.ano,
+      combustivel,
+      mes,
+      valor: l.valor,
+    });
+  }
+  return [...porChave.values()];
+}
+
+/**
+ * Recomeca a importacao quando a volta anterior ja terminou ha `dias` dias.
+ *
+ * Sem isto a FIPE era importada UMA vez: a ultima marca fechou em 02/12/2026
+ * e desde entao o cron rodava todo dia sem ter o que fazer, com os precos
+ * congelados em setembro a novembro. Apagar os checkpoints faz a proxima
+ * execucao buscar tudo de novo, marcas mais procuradas primeiro; os precos
+ * antigos ficam em `fipe_historico`.
+ *
+ * O prazo evita laco: se um dia a cota permitir uma volta inteira em horas,
+ * a FIPE continua sendo relida no maximo uma vez a cada `dias`.
+ */
+export async function reiniciarCicloSeVencido(
+  db: AnyNeonDb,
+  dias = 25,
+): Promise<boolean> {
+  const [linha] = await db
+    .select({ ultima: sql<string | null>`max(${fipeImportProgresso.concluidaEm})` })
+    .from(fipeImportProgresso);
+  if (!linha?.ultima) return false;
+  const idade = Date.now() - new Date(linha.ultima).getTime();
+  if (!(idade >= dias * 86_400_000)) return false;
+
+  await db.delete(fipeImportModelos);
+  await db.delete(fipeImportProgresso);
+  return true;
 }
 
 export type ResultadoMarca = {

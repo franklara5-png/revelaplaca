@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/site-url";
 import {
+  slugAnoFipe,
   listarFamilias,
   listarMarcas,
   listarModelosPorMarca,
@@ -68,6 +69,14 @@ async function montarTodasUrls(): Promise<SitemapItem[]> {
         priority: 0.8,
         changeFrequency: "weekly",
       });
+      // Pagina do ano: "tabela fipe argo 2020".
+      for (const ano of familia.anosComPagina) {
+        urls.push({
+          loc: `/tabela-fipe/${marca.slugMarca}/${familia.slugFamilia}/${slugAnoFipe(ano)}`,
+          priority: 0.7,
+          changeFrequency: "monthly",
+        });
+      }
     }
 
     const modelos = await listarModelosPorMarca(marca.slugMarca);

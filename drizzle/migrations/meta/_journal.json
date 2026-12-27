@@ -43,6 +43,13 @@
       "when": 1790807131516,
       "tag": "0005_gray_sage",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798409949632,
+      "tag": "0006_fipe_historico",
+      "breakpoints": true
     }
   ]
 }

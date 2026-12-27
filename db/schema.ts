@@ -185,6 +185,28 @@ export const fipeModelos = pgTable(
   ],
 );
 
+// Historico de preco da FIPE, um valor por mes de referencia (27/12/2026).
+// `fipe_modelos` guarda so o valor atual: cada reimportacao sobrescreve o mes
+// anterior. Aqui o mes entra na chave, entao o preco antigo fica. `mes` e
+// "AAAA-MM" (ver lib/fipe-referencia.ts) para ordenar e comparar.
+export const fipeHistorico = pgTable(
+  "fipe_historico",
+  {
+    codigo: text("codigo").notNull(),
+    ano: integer("ano").notNull(),
+    combustivel: text("combustivel").notNull().default(""),
+    mes: text("mes").notNull(),
+    valor: numeric("valor").notNull(),
+    registradoEm: timestamp("registrado_em", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "fipe_historico_pkey",
+      columns: [table.codigo, table.ano, table.combustivel, table.mes],
+    }),
+  ],
+);
+
 // Checkpoint do import FIPE (scripts/importa-fipe.ts e o cron de resumo).
 // A API parallelum tem cota diária, entao o import roda aos pedacos ao longo
 // de varios dias — sem isto, cada execucao nao saberia quais marcas ja fez.

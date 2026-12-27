@@ -20,6 +20,8 @@ import {
   formatarValorFipe,
   listarModelosPorMarca,
   listarPrecosModelo,
+  listarVariacoesMensais,
+  slugAnoFipe,
 } from "@/lib/fipe";
 import { SITE_NAME } from "@/lib/site-url";
 
@@ -115,6 +117,8 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
   // Primeiro as outras versoes do MESMO carro; so cai nos vizinhos da marca
   // quando a versao e unica.
   const familia = await familiaDaVersao(slugMarca, info.modelo);
+  // So tem linha quando o mesmo ano/combustivel ja tem 2+ meses guardados.
+  const variacoes = await listarVariacoesMensais(slugMarca, precos);
   const irmaos = familia
     ? familia.versoes
         .filter((v) => v.slugModelo !== slugModelo)
@@ -273,7 +277,17 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
                     className="border-b border-rp-slate-100 last:border-0"
                   >
                     <td className="px-6 py-4 font-medium text-rp-slate-900">
-                      {formatarAnoFipe(row.ano)}
+                      {familia?.anosComPagina.includes(row.ano) ? (
+                        <Link
+                          href={`/tabela-fipe/${slugMarca}/${familia.slugFamilia}/${slugAnoFipe(row.ano)}`}
+                          className="text-rp-primary-700 hover:underline"
+                          title={`Tabela FIPE ${info.marca} ${familia.nome} ${formatarAnoFipe(row.ano)}: todas as versões`}
+                        >
+                          {formatarAnoFipe(row.ano)}
+                        </Link>
+                      ) : (
+                        formatarAnoFipe(row.ano)
+                      )}
                     </td>
                     <td className="px-4 py-4 text-rp-slate-600">
                       {row.combustivel || "—"}
@@ -290,6 +304,75 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
             </table>
           </div>
         </Card>
+
+        {variacoes.length > 0 && (
+          <section className="mt-12">
+            <h2 className="rp-section-heading text-2xl">
+              Como o preço FIPE do {info.modelo} mudou
+            </h2>
+            <p className="mt-3 max-w-3xl text-sm text-rp-slate-600">
+              Valor da tabela FIPE em dois meses de referência diferentes, para
+              o mesmo ano-modelo e combustível.
+            </p>
+            <Card className="mt-6 overflow-hidden p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left text-sm">
+                  <caption className="sr-only">
+                    Variação do preço FIPE do {nome} entre meses de referência
+                  </caption>
+                  <thead>
+                    <tr className="border-b border-rp-slate-100 bg-rp-slate-50">
+                      <th scope="col" className="px-6 py-4 font-semibold text-rp-slate-900">
+                        Ano
+                      </th>
+                      <th scope="col" className="px-4 py-4 font-semibold text-rp-slate-900">
+                        Antes
+                      </th>
+                      <th scope="col" className="px-4 py-4 font-semibold text-rp-slate-900">
+                        Agora
+                      </th>
+                      <th scope="col" className="px-4 py-4 font-semibold text-rp-slate-900">
+                        Variação
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {variacoes.map((v) => (
+                      <tr
+                        key={`${v.ano}-${v.combustivel}`}
+                        className="border-b border-rp-slate-100 last:border-0"
+                      >
+                        <td className="px-6 py-4 font-medium text-rp-slate-900">
+                          {formatarAnoFipe(v.ano)}
+                          {v.combustivel && (
+                            <span className="ml-2 text-xs font-normal text-rp-slate-500">
+                              {v.combustivel}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-4 text-rp-slate-600">
+                          {formatarValorFipe(v.valorDe)}
+                          <span className="block text-xs text-rp-slate-500">{v.mesDe}</span>
+                        </td>
+                        <td className="px-4 py-4 font-semibold text-rp-primary-900">
+                          {formatarValorFipe(v.valorPara)}
+                          <span className="block text-xs font-normal text-rp-slate-500">
+                            {v.mesPara}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 font-semibold text-rp-slate-900">
+                          {v.variacaoPercentual === 0
+                            ? "igual"
+                            : `${v.variacaoPercentual > 0 ? "+" : "−"}${pct(v.variacaoPercentual)}`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </section>
+        )}
 
         {faqs.length > 0 && (
           <section className="mt-12">
