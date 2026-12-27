@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { exigirAdminAcao } from "@/lib/admin/exigir";
 import { registrarLogAdmin } from "@/lib/admin/logs";
 import { gerarRelatorioParaPedido, reenviarEmailRelatorio } from "@/lib/relatorios";
 
 export async function reprocessarRelatorioPedido(formData: FormData) {
+  await exigirAdminAcao();
   const pedidoId = String(formData.get("pedidoId") ?? "");
   if (!pedidoId) return;
 
@@ -14,6 +16,7 @@ export async function reprocessarRelatorioPedido(formData: FormData) {
 }
 
 export async function reenviarEmailPedido(formData: FormData) {
+  await exigirAdminAcao();
   const pedidoId = String(formData.get("pedidoId") ?? "");
   if (!pedidoId) return;
 
