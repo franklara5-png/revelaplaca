@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import Link from "next/link";
 import {
   Search,
@@ -470,7 +471,7 @@ export default function GuiaCompraCarroUsadoPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: jsonLdSeguro({
             "@context": "https://schema.org",
             "@type": "FAQPage",
             mainEntity: FAQ_ITEMS.map((item) => ({

@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -113,7 +114,7 @@ export default async function TabelaFipeModeloPage({ params }: Props) {
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
+              __html: jsonLdSeguro({
                 "@context": "https://schema.org",
                 "@type": "FAQPage",
                 mainEntity: faqs.map((f) => ({

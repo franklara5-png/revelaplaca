@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import {
   Hero,
   ComoFunciona,
@@ -33,19 +34,19 @@ export default function HomePage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(getOrganizationJsonLd()),
+          __html: jsonLdSeguro(getOrganizationJsonLd()),
         }}
       />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(getWebSiteJsonLd()),
+          __html: jsonLdSeguro(getWebSiteJsonLd()),
         }}
       />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(getRelatorioProdutoJsonLd()),
+          __html: jsonLdSeguro(getRelatorioProdutoJsonLd()),
         }}
       />
       <FaqJsonLd />

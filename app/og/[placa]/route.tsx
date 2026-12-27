@@ -16,7 +16,8 @@ type Props = {
 export async function GET(_request: Request, { params }: Props) {
   const { placa: placaParam } = await params;
   const placa = normalizarPlaca(placaParam);
-  const placaFmt = validarPlaca(placa) ? formatarPlaca(placa) : placaParam;
+  // Placa invalida nao e desenhada: o texto vinha cru da URL para a imagem.
+  const placaFmt = validarPlaca(placa) ? formatarPlaca(placa) : "";
 
   const cache = validarPlaca(placa)
     ? await (async () => {

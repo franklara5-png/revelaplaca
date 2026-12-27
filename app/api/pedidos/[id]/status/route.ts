@@ -15,6 +15,8 @@ export const maxDuration = 300;
 
 type RouteContext = { params: Promise<{ id: string }> };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * A pagina de checkout pergunta aqui a cada poucos segundos ate o relatorio
  * ficar pronto. Esta rota NUNCA espera a geracao: se o pedido esta pago e o
@@ -28,6 +30,12 @@ type RouteContext = { params: Promise<{ id: string }> };
  */
 export async function GET(_request: Request, context: RouteContext) {
   const { id } = await context.params;
+
+  // Id que nao e UUID fazia o Postgres lancar e a rota responder 500 — e cada
+  // 500 vira aviso no painel do dono. Qualquer um gerava aviso falso por fora.
+  if (!UUID.test(id)) {
+    return NextResponse.json({ erro: "Pedido não encontrado." }, { status: 404 });
+  }
 
   const pedido = await buscarPedido(id);
   if (!pedido) {

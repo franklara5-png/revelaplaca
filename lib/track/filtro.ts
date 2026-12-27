@@ -2,9 +2,11 @@
 // (server, defesa em profundidade). Sem "server-only": roda nos dois lados.
 
 // Rotas privadas/técnicas — nunca rastreadas: admin, painel do cliente, auth,
-// api, internals do Next e arquivos estáticos.
+// api, internals do Next e arquivos estáticos. /relatorio e /redefinir-senha
+// levam na URL o token que da acesso ao laudo ou troca a senha: gravar o
+// caminho seria guardar a credencial na tabela de visitas.
 const ROTA_PRIVADA_OU_TECNICA =
-  /^\/(admin|painel|login|api|_next|checkout)(\/|$)/;
+  /^\/(admin|painel|login|api|_next|checkout|relatorio|redefinir-senha)(\/|$)/;
 
 const ARQUIVO_ESTATICO = /\.[a-zA-Z0-9]{2,5}$/;
 

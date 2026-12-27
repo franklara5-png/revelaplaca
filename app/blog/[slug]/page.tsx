@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
@@ -119,7 +120,7 @@ export default async function BlogPostPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: jsonLdSeguro({
             "@context": "https://schema.org",
             "@graph": jsonLdGraph,
           }),

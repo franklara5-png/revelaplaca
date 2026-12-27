@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { getSiteUrl } from "@/lib/site-url";
@@ -29,7 +30,7 @@ export function FipeBreadcrumb({ items }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
       />
       <nav aria-label="Breadcrumb" className="mb-6">
         <ol className="flex flex-wrap items-center gap-1 text-sm text-rp-slate-600">

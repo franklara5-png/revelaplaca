@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import { ExemploBanner, ExemploCta, RelatorioView } from "@/components/relatorio";
 import { getRelatorioProdutoJsonLd, getSeoMetadata } from "@/lib/seo";
 import { PLACA_EXEMPLO, relatorioExemploNormalizado } from "@/lib/relatorio/exemplo";
@@ -23,7 +24,7 @@ export default function ExemploPage() {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(getRelatorioProdutoJsonLd()),
+            __html: jsonLdSeguro(getRelatorioProdutoJsonLd()),
           }}
         />
         <p className="rp-section-eyebrow">Exemplo</p>

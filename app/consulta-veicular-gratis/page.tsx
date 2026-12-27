@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import Link from "next/link";
 import { Shield, Search, FileText, Car, ChevronRight, CheckCircle2, AlertTriangle, Lock } from "lucide-react";
 import { Card, Section } from "@/components/ui";
@@ -327,7 +328,7 @@ export default function ConsultaVeicularGratisPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: jsonLdSeguro({
             "@context": "https://schema.org",
             "@type": "FAQPage",
             mainEntity: FAQ_ITEMS.map((item) => ({

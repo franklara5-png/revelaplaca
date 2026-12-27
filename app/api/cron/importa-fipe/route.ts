@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronAutorizado } from "@/lib/cron-auth";
 import { getDb } from "@/db";
 import {
   buscarMarcas,
@@ -18,10 +19,7 @@ const ORCAMENTO_MS = 4 * 60 * 1000;
 const CONCORRENCIA = Number(process.env.FIPE_IMPORT_CONCURRENCY ?? 4);
 
 export async function GET(request: Request) {
-  const auth = request.headers.get("authorization");
-  const esperado = process.env.CRON_SECRET;
-
-  if (!esperado || auth !== `Bearer ${esperado}`) {
+  if (!cronAutorizado(request)) {
     return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   }
 

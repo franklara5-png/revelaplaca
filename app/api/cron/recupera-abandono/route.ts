@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
+import { cronAutorizado } from "@/lib/cron-auth";
 import { processarRecuperacaoAbandono } from "@/lib/recuperacao";
 import { limparVisitasAntigas } from "@/lib/track/rate-limit";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const auth = request.headers.get("authorization");
-  const esperado = process.env.CRON_SECRET;
-
-  if (!esperado || auth !== `Bearer ${esperado}`) {
+  if (!cronAutorizado(request)) {
     return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   }
 

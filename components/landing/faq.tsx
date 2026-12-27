@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import { Section } from "@/components/ui";
 import { getSiteUrl, SITE_NAME } from "@/lib/site-url";
 import { PRECO_RELATORIO_TEXTO } from "@/lib/constants/pagamento";
@@ -88,7 +89,7 @@ export function FaqJsonLd() {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
     />
   );
 }

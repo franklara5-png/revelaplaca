@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/json-ld";
 import { getSiteUrl, SITE_NAME } from "@/lib/site-url";
 import { formatarPlaca } from "@/lib/placa";
 import { formatarValorFipe } from "@/lib/veiculos";
@@ -50,7 +51,7 @@ export function VehicleJsonLd({ placa, dados }: Props) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
     />
   );
 }

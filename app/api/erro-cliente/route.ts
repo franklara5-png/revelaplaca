@@ -22,7 +22,9 @@ export async function POST(req: Request) {
   // Só o próprio site chama esta rota.
   const origem = req.headers.get("origin");
   const host = req.headers.get("host");
-  if (origem && host && !origem.endsWith(`//${host}`)) return nada();
+  // Sem Origin nao e o navegador do site (curl nao manda): recusa tambem.
+  if (!origem || !host || !origem.endsWith(`//${host}`)) return nada();
+  if (Number(req.headers.get("content-length") ?? 0) > 2048) return nada();
   const agora = Math.floor(Date.now() / 60_000);
   if (agora !== minuto) [minuto, noMinuto] = [agora, 0];
   if (++noMinuto > POR_MINUTO) return nada();
