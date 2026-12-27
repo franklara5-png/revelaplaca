@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sanitizarDados } from "./sanitize";
+import { avisarPainel } from "@/lib/aviso-painel";
 
 /**
  * Camada de rede compartilhada pelos adaptadores basico e premium.
@@ -126,6 +127,17 @@ export async function buscarNoFornecedor(
       console.error(
         `[fornecedor-${nome}] HTTP ${res.status} em ${metodo} (tentativa ${tentativa})`,
       );
+      // 401/402/403 nao e instabilidade: e credito ou credencial. Enquanto
+      // ninguem resolver, TODA consulta falha — o dono precisa saber na hora.
+      if (res.status === 401 || res.status === 402 || res.status === 403) {
+        await avisarPainel(
+          `fornecedor-${nome}-${res.status}`,
+          res.status === 402
+            ? `Fornecedor ${nome} SEM CREDITO (HTTP 402): toda consulta esta falhando para o visitante.`
+            : `Fornecedor ${nome} recusou a credencial (HTTP ${res.status}): toda consulta esta falhando.`,
+          "/api/consulta",
+        );
+      }
       return null;
     }
 
@@ -137,6 +149,11 @@ export async function buscarNoFornecedor(
     if (json.error === true) {
       console.error(
         `[fornecedor-${nome}] erro no corpo (tentativa ${tentativa}): ${String(json.message ?? "sem mensagem")}`,
+      );
+      await avisarPainel(
+        `fornecedor-${nome}-corpo`,
+        `Fornecedor ${nome} respondeu erro no corpo (saldo ou credencial): consultas falhando.`,
+        "/api/consulta",
       );
       return null;
     }

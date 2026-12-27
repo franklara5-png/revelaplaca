@@ -6,6 +6,7 @@ import { validarTurnstile, turnstileConfigurado } from "@/lib/turnstile";
 import {
   rateLimitExcedido,
   registrarConsulta,
+  tetoDiarioFornecedorAtingido,
 } from "@/lib/rate-limit";
 import {
   buscarVeiculoCache,
@@ -16,6 +17,7 @@ import {
 import { registrarEvento } from "@/lib/eventos";
 import { getSessionCookie } from "better-auth/cookies";
 import { getSession } from "@/lib/get-session";
+import { avisarPainel } from "@/lib/aviso-painel";
 
 const bodySchema = z.object({
   placa: z.string().min(1),
@@ -118,6 +120,22 @@ export async function POST(request: Request) {
       cacheHit: true,
       dados: veiculoParaResposta(cache),
     });
+  }
+
+  if (await tetoDiarioFornecedorAtingido()) {
+    console.error("[consulta] teto diario do fornecedor atingido — recusada");
+    void avisarPainel(
+      "teto-fornecedor",
+      "Consulta gratis bateu o teto de 300 chamadas ao fornecedor em 24 h: possivel robo gastando credito.",
+      "/api/consulta",
+    );
+    return NextResponse.json(
+      {
+        erro:
+          "Muitas consultas no momento. Tente novamente mais tarde.",
+      },
+      { status: 503 },
+    );
   }
 
   // Registrar ANTES de chamar o fornecedor.
