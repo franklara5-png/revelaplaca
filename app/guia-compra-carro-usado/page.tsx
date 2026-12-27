@@ -173,7 +173,7 @@ export default function GuiaCompraCarroUsadoPage() {
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4">
             <Link
-              href="/consulta"
+              href="/#consultar"
               className="inline-flex items-center gap-2 rounded-[var(--rp-radius)] bg-rp-primary-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-rp-primary-700"
             >
               <Search className="size-4" />
@@ -445,7 +445,7 @@ export default function GuiaCompraCarroUsadoPage() {
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4">
             <Link
-              href="/consulta"
+              href="/#consultar"
               className="inline-flex items-center gap-2 rounded-[var(--rp-radius)] bg-white px-8 py-4 text-base font-semibold text-rp-primary-700 transition-colors hover:bg-rp-primary-50"
             >
               <Search className="size-5" />
