@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pedidos } from "@/db/schema";
 import {
@@ -35,6 +35,33 @@ export async function criarPedido(input: {
     .returning();
 
   return pedido;
+}
+
+const LIMITE_PEDIDOS_EMAIL_HORA = 3;
+const LIMITE_PEDIDOS_SITE_HORA = 40;
+
+/**
+ * Freio do checkout (27/12/2026). A acao que cria o pedido nao tinha limite
+ * nenhum: um script criava cobrancas no Asaas em massa e, no dia seguinte, o
+ * cron mandava "seu relatorio esta esperando" para cada e-mail alheio usado.
+ *
+ * Dois tetos na ultima hora, sem coluna nova: 3 pedidos por e-mail e 40 no
+ * site inteiro (o site nunca chegou perto disso em venda real).
+ */
+export async function checkoutNoLimite(email: string): Promise<boolean> {
+  const desde = new Date(Date.now() - 60 * 60 * 1000);
+  const [linha] = await getDb()
+    .select({
+      total: sql<number>`count(*)::int`,
+      doEmail: sql<number>`count(*) filter (where lower(${pedidos.email}) = ${email.toLowerCase()})::int`,
+    })
+    .from(pedidos)
+    .where(gte(pedidos.criadoEm, desde));
+
+  return (
+    (linha?.doEmail ?? 0) >= LIMITE_PEDIDOS_EMAIL_HORA ||
+    (linha?.total ?? 0) >= LIMITE_PEDIDOS_SITE_HORA
+  );
 }
 
 export async function buscarPedido(id: string): Promise<Pedido | null> {

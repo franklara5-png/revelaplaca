@@ -41,12 +41,16 @@ async function tentarEnviarComBackoff(
   return false;
 }
 
+const MAX_EMAILS_POR_RODADA = 25;
+
 export async function processarRecuperacaoAbandono(): Promise<{
   processados: number;
   enviados: number;
   falharam: number;
 }> {
-  const pendentes = await buscarPedidosAbandonados();
+  // Teto por rodada: sem ele, pedidos criados em massa por script virariam
+  // centenas de e-mails para gente que nunca visitou o site.
+  const pendentes = (await buscarPedidosAbandonados()).slice(0, MAX_EMAILS_POR_RODADA);
   let enviados = 0;
   let falharam = 0;
 

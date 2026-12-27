@@ -16,6 +16,7 @@ import {
 import {
   atualizarPaymentId,
   buscarPedido,
+  checkoutNoLimite,
   criarPedido,
 } from "@/lib/pedidos";
 import { normalizarPlaca, validarPlaca } from "@/lib/placa";
@@ -114,6 +115,14 @@ export async function iniciarCheckout(
   }
 
   try {
+    if (await checkoutNoLimite(parsed.data.email)) {
+      console.error("[checkout] limite por hora atingido — pedido recusado");
+      return {
+        ok: false,
+        erro: "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.",
+      };
+    }
+
     const pedidoId = crypto.randomUUID();
     // Dono do pedido vem da sessao, nunca do formulario: o e-mail digitado
     // pode ser outro (e frequentemente e, quando alguem paga pelo e-mail que
