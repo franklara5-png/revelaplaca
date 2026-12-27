@@ -1,6 +1,11 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/site-url";
-import { listarMarcas, listarModelosPorMarca, listarPlacasCacheadas } from "@/lib/fipe";
+import {
+  listarFamilias,
+  listarMarcas,
+  listarModelosPorMarca,
+  listarPlacasCacheadas,
+} from "@/lib/fipe";
 import { listarPostsBlog } from "@/lib/blog";
 
 // Sem isto o sitemap e gerado uma vez no build e congela: as URLs de FIPE e de
@@ -40,6 +45,11 @@ async function montarTodasUrls(): Promise<SitemapItem[]> {
     priority: 0.8,
     changeFrequency: "monthly",
   });
+  urls.push({
+    loc: "/converter-placa-mercosul",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  });
   urls.push({ loc: "/tabela-fipe", priority: 0.9, changeFrequency: "weekly" });
 
   const marcas = await listarMarcas();
@@ -49,6 +59,16 @@ async function montarTodasUrls(): Promise<SitemapItem[]> {
       priority: 0.75,
       changeFrequency: "weekly",
     });
+
+    // Pagina do modelo (familia): e a que responde "tabela fipe argo".
+    for (const familia of await listarFamilias(marca.slugMarca)) {
+      if (!familia.temPagina) continue;
+      urls.push({
+        loc: `/tabela-fipe/${marca.slugMarca}/${familia.slugFamilia}`,
+        priority: 0.8,
+        changeFrequency: "weekly",
+      });
+    }
 
     const modelos = await listarModelosPorMarca(marca.slugMarca);
     for (const modelo of modelos) {
