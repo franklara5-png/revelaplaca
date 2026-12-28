@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ getDb: () => ({}) }));
 
-import { slugFamiliaDe } from "./fipe";
+import { normalizarCodigoFipe, slugFamiliaDe } from "./fipe";
 
 describe("slugFamiliaDe", () => {
   it("usa a primeira palavra da versao", () => {
@@ -21,5 +21,20 @@ describe("slugFamiliaDe", () => {
     expect(slugFamiliaDe("Santa Fe/GLS 3.3 V6 4X4 Tiptronic")).toBe("santa-fe");
     expect(slugFamiliaDe("Santa Fe GLS 2.7 V6 4x4TipTronic")).toBe("santa-fe");
     expect(slugFamiliaDe("Land Cruiser Prado 3.0 Diesel")).toBe("land-cruiser");
+  });
+});
+
+describe("normalizarCodigoFipe", () => {
+  it("aceita com e sem traco", () => {
+    expect(normalizarCodigoFipe("001267-0")).toBe("001267-0");
+    expect(normalizarCodigoFipe("0012670")).toBe("001267-0");
+    expect(normalizarCodigoFipe(" 001267-0 ")).toBe("001267-0");
+  });
+
+  it("recusa o que nao tem 7 digitos", () => {
+    expect(normalizarCodigoFipe("")).toBeNull();
+    expect(normalizarCodigoFipe(null)).toBeNull();
+    expect(normalizarCodigoFipe("12345")).toBeNull();
+    expect(normalizarCodigoFipe("ARGO")).toBeNull();
   });
 });

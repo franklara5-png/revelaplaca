@@ -14,7 +14,7 @@ cp .env.example .env.local
 
 npm install
 npm run db:push          # schema no Neon
-npm run import:fipe      # opcional — popular tabela FIPE (demorado)
+npm run import:fipe -- --db=main   # opcional — popular tabela FIPE (demorado); --db=main|branch é obrigatório
 npm run dev
 ```
 
@@ -28,7 +28,7 @@ Abra [http://localhost:3000](http://localhost:3000).
 | `npm run build` | Build de produção |
 | `npm run db:push` | Aplica schema Drizzle no Neon |
 | `npm run db:migrate` | Migrations Drizzle |
-| `npm run import:fipe` | Importa Tabela FIPE (API parallelum) |
+| `npm run import:fipe -- --db=main\|branch` | Importa Tabela FIPE (API parallelum) |
 
 Variáveis úteis para import FIPE:
 

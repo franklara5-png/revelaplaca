@@ -4,11 +4,12 @@
  * API: parallelum.com.br v1. A v2 usada antes foi desligada (responde 404) e
  * os nomes de campo mudaram por completo entre as duas versoes.
  *
- * Uso:
- *   npm run import:fipe                        # tudo (demora - ver README)
- *   FIPE_IMPORT_LIMIT=3 npm run import:fipe    # so as 3 primeiras marcas (teste)
- *   FIPE_IMPORT_CONCURRENCY=10 npm run import:fipe
- *   FIPE_IMPORT_RESET=1 npm run import:fipe    # reimporta mesmo as ja concluidas
+ * Uso (o banco e obrigatorio: --db=main ou --db=branch):
+ *   npm run import:fipe -- --db=main           # producao (DATABASE_URL)
+ *   npm run import:fipe -- --db=branch         # copia de teste (DATABASE_URL_BRANCH)
+ *   FIPE_IMPORT_LIMIT=3 npm run import:fipe -- --db=branch   # so 3 marcas (teste)
+ *   FIPE_IMPORT_CONCURRENCY=10 npm run import:fipe -- --db=main
+ *   FIPE_IMPORT_RESET=1 npm run import:fipe -- --db=main     # reimporta as ja concluidas
  *
  * O progresso fica na tabela `fipe_import_progresso` (Neon), nao mais em
  * arquivo local — e a mesma tabela que o cron em
@@ -38,11 +39,25 @@ const LIMITE_MARCAS = process.env.FIPE_IMPORT_LIMIT
   : undefined;
 
 async function main() {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    console.error("DATABASE_URL nao configurada");
+  // Regra da casa: script que toca o Neon diz em qual banco. Sem isto, um
+  // teste rodado por engano gravava direto na producao.
+  const alvo = process.argv
+    .find((a) => a.startsWith("--db="))
+    ?.slice("--db=".length);
+  if (alvo !== "main" && alvo !== "branch") {
+    console.error(
+      "Diga o banco: --db=main (producao) ou --db=branch (copia de teste).\n" +
+        "Exemplo: npm run import:fipe -- --db=branch",
+    );
     process.exit(1);
   }
+  const variavel = alvo === "main" ? "DATABASE_URL" : "DATABASE_URL_BRANCH";
+  const url = process.env[variavel];
+  if (!url) {
+    console.error(`${variavel} nao configurada`);
+    process.exit(1);
+  }
+  console.info(`Banco: ${alvo} (${variavel})`);
 
   const db = drizzle(neon(url));
   const cota = criarEstadoCota();

@@ -7,6 +7,8 @@ import { authClient } from "@/lib/auth-client";
 type Props = {
   label?: string;
   className?: string;
+  /** Ja validado no servidor (lib/destino-login). */
+  destino?: string;
 };
 
 const GOOGLE_LOGO = (
@@ -18,7 +20,11 @@ const GOOGLE_LOGO = (
   </svg>
 );
 
-export function GoogleLoginButton({ label = "Entrar com Google", className = "" }: Props) {
+export function GoogleLoginButton({
+  label = "Entrar com Google",
+  className = "",
+  destino = "/painel",
+}: Props) {
   const [loading, setLoading] = useState(false);
 
   const handleClick = async () => {
@@ -27,7 +33,7 @@ export function GoogleLoginButton({ label = "Entrar com Google", className = "" 
     // devolvia 404 e o botao nunca chegava no Google.
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/painel",
+      callbackURL: destino,
     });
     if (error) setLoading(false);
   };

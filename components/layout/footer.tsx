@@ -8,6 +8,7 @@ const FOOTER_LINKS = [
   { href: "/guia-compra-carro-usado", label: "Guia de compra" },
   { href: "/tabela-fipe", label: "Tabela FIPE" },
   { href: "/converter-placa-mercosul", label: "Converter placa Mercosul" },
+  { href: "/simulador-financiamento-veiculo", label: "Simulador de financiamento" },
   { href: "/fontes", label: "Fontes de dados" },
   { href: "/contrato-compra-venda-veiculo", label: "Contrato compra e venda" },
   { href: "/exemplo", label: "Exemplo de relatório" },

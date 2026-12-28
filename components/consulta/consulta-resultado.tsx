@@ -1,10 +1,6 @@
 import Link from "next/link";
 import { formatarPlaca } from "@/lib/placa";
-import {
-  formatarValorFipe,
-  slugify,
-  type VeiculoCache,
-} from "@/lib/veiculos";
+import { formatarValorFipe, type VeiculoCache } from "@/lib/veiculos";
 import type { ConsultaBasica } from "@/lib/fornecedores/types";
 import { Card } from "@/components/ui";
 import { IndiceRisco } from "./indice-risco";
@@ -14,6 +10,8 @@ type Props = {
   placa: string;
   dados: ConsultaBasica;
   outrosModelo?: VeiculoCache[];
+  /** Endereco da FIPE ja resolvido no servidor (lib/fipe: enderecoFipeDoVeiculo). */
+  fipeHref?: string | null;
 };
 
 function FichaItem({
@@ -34,15 +32,15 @@ function FichaItem({
   );
 }
 
-export function ConsultaResultado({ placa, dados, outrosModelo = [] }: Props) {
+export function ConsultaResultado({
+  placa,
+  dados,
+  outrosModelo = [],
+  fipeHref = null,
+}: Props) {
   const ano =
     dados.anoModelo ?? dados.anoFabricacao
       ? [dados.anoFabricacao, dados.anoModelo].filter(Boolean).join("/")
-      : null;
-
-  const fipeSlug =
-    dados.marca && dados.modelo
-      ? `/tabela-fipe/${slugify(dados.marca)}/${slugify(dados.modelo)}`
       : null;
 
   return (
@@ -89,12 +87,14 @@ export function ConsultaResultado({ placa, dados, outrosModelo = [] }: Props) {
             Referência: {dados.fipeReferencia}
           </p>
         )}
-        {fipeSlug && (
+        {fipeHref && (
           <Link
-            href={fipeSlug}
+            href={fipeHref}
             className="mt-4 inline-block text-sm font-semibold text-rp-primary-700 hover:underline"
           >
-            Ver preços FIPE do {dados.modelo} →
+            {dados.modelo
+              ? `Ver preços FIPE do ${dados.modelo} →`
+              : "Ver a tabela FIPE →"}
           </Link>
         )}
       </Card>

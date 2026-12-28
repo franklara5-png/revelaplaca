@@ -7,6 +7,7 @@ import {
   VehicleJsonLd,
 } from "@/components/consulta";
 import { Placa3D } from "@/components/brand";
+import { enderecoFipeDoVeiculo } from "@/lib/fipe";
 import { getSeoMetadata } from "@/lib/seo";
 import { getSiteUrl, SITE_NAME } from "@/lib/site-url";
 import { formatarPlaca, normalizarPlaca, validarPlaca } from "@/lib/placa";
@@ -97,6 +98,7 @@ export default async function ConsultaVeicularPage({ params }: PageProps) {
   const outrosModelo = dados.modelo
     ? await buscarOutrosModelo(dados.modelo, placa).catch(() => [])
     : [];
+  const fipeHref = await enderecoFipeDoVeiculo(dados).catch(() => "/tabela-fipe");
 
   return (
     <>
@@ -107,6 +109,7 @@ export default async function ConsultaVeicularPage({ params }: PageProps) {
             placa={placa}
             dados={dados}
             outrosModelo={outrosModelo}
+            fipeHref={fipeHref}
           />
         </div>
       </div>

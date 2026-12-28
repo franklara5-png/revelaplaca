@@ -32,7 +32,8 @@ function traduzirErro(codigo?: string, mensagem?: string): string {
 const CAMPO =
   "w-full rounded-xl border border-rp-slate-100 bg-white px-4 py-3 text-sm text-rp-ink outline-none transition-colors focus:border-rp-primary-600";
 
-export function AuthForm() {
+/** `destino` chega ja validado no servidor (lib/destino-login). */
+export function AuthForm({ destino = "/painel" }: { destino?: string }) {
   const [modo, setModo] = useState<Modo>("entrar");
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -77,7 +78,7 @@ export function AuthForm() {
           name: nome.trim(),
           email,
           password: senha,
-          callbackURL: "/painel",
+          callbackURL: destino,
         });
         if (error) {
           setErro(traduzirErro(error.code, error.message));
@@ -92,7 +93,7 @@ export function AuthForm() {
       const { error } = await authClient.signIn.email({
         email,
         password: senha,
-        callbackURL: "/painel",
+        callbackURL: destino,
       });
       if (error) setErro(traduzirErro(error.code, error.message));
     } catch {

@@ -752,3 +752,60 @@ export async function listarVariacoesMensais(
     return [];
   }
 }
+
+// ─── Da placa para a FIPE (27/12/2026) ────────────────────────────────────
+//
+// A pagina da placa montava o link com slugify(marca)/slugify(modelo) do
+// fornecedor. O nome que o fornecedor da ("ARGO DRIVE 1.0") quase nunca e o
+// nome da FIPE ("ARGO DRIVE 1.0 6V Flex"), entao o link caia em 404. O codigo
+// FIPE e a unica chave que as duas fontes dividem.
+
+/** "0012670", "001267-0" e " 001267-0 " viram "001267-0"; resto vira null. */
+export function normalizarCodigoFipe(codigo: string | null | undefined): string | null {
+  const digitos = (codigo ?? "").replace(/\D/g, "");
+  if (digitos.length !== 7) return null;
+  return `${digitos.slice(0, 6)}-${digitos.slice(6)}`;
+}
+
+/**
+ * Endereco da FIPE para um veiculo consultado. Tenta, nesta ordem: a versao
+ * pelo codigo FIPE, a pagina do modelo, a pagina da marca. Sem nada disso,
+ * devolve a entrada da tabela: nunca um endereco que nao existe.
+ */
+export async function enderecoFipeDoVeiculo(v: {
+  fipeCodigo?: string | null;
+  marca?: string | null;
+  modelo?: string | null;
+}): Promise<string> {
+  const raiz = "/tabela-fipe";
+  if (!dbOk()) return raiz;
+
+  const codigo = normalizarCodigoFipe(v.fipeCodigo);
+  if (codigo) {
+    const achado = await lembrar(
+      `codigo:${codigo}`,
+      () =>
+        getDb()
+          .select({
+            slugMarca: fipeModelos.slugMarca,
+            slugModelo: fipeModelos.slugModelo,
+          })
+          .from(fipeModelos)
+          .where(eq(fipeModelos.codigo, codigo))
+          .limit(1),
+      (linhas) => linhas.length === 0,
+    ).catch(() => []);
+    if (achado[0]) return `${raiz}/${achado[0].slugMarca}/${achado[0].slugModelo}`;
+  }
+
+  const slugMarca = v.marca ? slugify(v.marca) : "";
+  if (!slugMarca) return raiz;
+  const marca = await buscarMarca(slugMarca).catch(() => null);
+  if (!marca) return raiz;
+
+  if (v.modelo) {
+    const familia = await familiaDaVersao(slugMarca, v.modelo).catch(() => null);
+    if (familia) return `${raiz}/${slugMarca}/${familia.slugFamilia}`;
+  }
+  return `${raiz}/${slugMarca}`;
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { GoogleLoginButton } from "@/components/GoogleLoginButton";
 import { AuthForm } from "@/components/AuthForm";
+import { destinoSeguro } from "@/lib/destino-login";
 import { getSeoMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = getSeoMetadata({
@@ -10,10 +11,14 @@ export const metadata: Metadata = getSeoMetadata({
   noindex: true,
 });
 
-type Props = { searchParams: Promise<{ senha?: string }> };
+type Props = {
+  searchParams: Promise<{ senha?: string; callbackUrl?: string | string[] }>;
+};
 
 export default async function LoginPage({ searchParams }: Props) {
-  const senhaAlterada = (await searchParams).senha === "alterada";
+  const busca = await searchParams;
+  const senhaAlterada = busca.senha === "alterada";
+  const destino = destinoSeguro(busca.callbackUrl);
   // pt-28 e o vao do cabecalho, que e fixed: com py-16 o titulo passava por
   // baixo dele. O padding e respeitado pela centralizacao do flex, entao o
   // conteudo nunca sobe alem dele.
@@ -36,7 +41,7 @@ export default async function LoginPage({ searchParams }: Props) {
           </p>
         )}
 
-        <GoogleLoginButton />
+        <GoogleLoginButton destino={destino} />
 
         <div className="flex items-center gap-3">
           <span className="h-px flex-1 bg-rp-slate-100" />
@@ -44,7 +49,7 @@ export default async function LoginPage({ searchParams }: Props) {
           <span className="h-px flex-1 bg-rp-slate-100" />
         </div>
 
-        <AuthForm />
+        <AuthForm destino={destino} />
 
         <p className="text-xs text-center text-rp-slate-400 leading-relaxed">
           Ao entrar, você concorda com os{" "}

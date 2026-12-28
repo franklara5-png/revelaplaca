@@ -51,6 +51,11 @@ async function montarTodasUrls(): Promise<SitemapItem[]> {
     priority: 0.8,
     changeFrequency: "monthly",
   });
+  urls.push({
+    loc: "/simulador-financiamento-veiculo",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  });
   urls.push({ loc: "/tabela-fipe", priority: 0.9, changeFrequency: "weekly" });
 
   const marcas = await listarMarcas();
