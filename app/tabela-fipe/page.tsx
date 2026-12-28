@@ -30,6 +30,16 @@ export default async function TabelaFipeIndexPage() {
           Preços de referência da Tabela FIPE organizados por marca e modelo.
           Escolha uma marca para ver modelos, anos e valores atualizados.
         </p>
+        <p className="mt-3 text-sm text-rp-slate-600">
+          Em dúvida entre dois modelos?{" "}
+          <Link
+            href="/comparar-fipe"
+            className="font-semibold text-rp-primary-700 hover:underline"
+          >
+            Compare o preço FIPE de dois carros lado a lado
+          </Link>
+          .
+        </p>
 
         {marcas.length === 0 ? (
           <Card className="mt-10 text-center">

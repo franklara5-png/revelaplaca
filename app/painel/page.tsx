@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   CalendarClock,
   AlertTriangle,
+  Download,
 } from "lucide-react";
 import { getSession } from "@/lib/get-session";
 import { getPedidosDoUsuario } from "@/lib/pedidos-usuario";
@@ -152,6 +153,12 @@ export default async function PainelPage() {
               Olá, {user.name?.split(" ")[0]}!
             </h1>
             <p className="text-rp-slate-400 text-sm truncate">{user.email}</p>
+            <Link
+              href="/painel/conta"
+              className="mt-1 inline-block text-sm font-semibold text-rp-primary-600 hover:underline"
+            >
+              Nome, senha e conta
+            </Link>
           </div>
 
           <LogoutButton />
@@ -290,13 +297,23 @@ export default async function PainelPage() {
                         </div>
 
                         {disponivel ? (
-                          <Link
-                            href={`/relatorio/${pedido.tokenAcesso}`}
-                            className="flex items-center gap-1.5 text-sm font-semibold text-rp-primary-600 hover:underline flex-shrink-0 ml-3"
-                          >
-                            <FileText className="w-4 h-4" />
-                            <span className="hidden sm:inline">Ver laudo</span>
-                          </Link>
+                          <div className="ml-3 flex flex-shrink-0 flex-col items-end gap-1.5">
+                            <Link
+                              href={`/relatorio/${pedido.tokenAcesso}`}
+                              className="flex items-center gap-1.5 text-sm font-semibold text-rp-primary-600 hover:underline"
+                            >
+                              <FileText className="w-4 h-4" />
+                              Ver laudo
+                            </Link>
+                            {/* <a>, nao <Link>: e download de arquivo, nao pagina. */}
+                            <a
+                              href={`/api/relatorio/${pedido.tokenAcesso}/pdf`}
+                              className="flex items-center gap-1.5 text-xs font-semibold text-rp-slate-600 hover:underline"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Baixar PDF
+                            </a>
+                          </div>
                         ) : pedido.status === "pendente" ? (
                           <Link
                             href={`/checkout/${pedido.placa}?pedido=${pedido.id}`}

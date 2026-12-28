@@ -1,10 +1,11 @@
 import "server-only";
 
 import { getCache } from "@vercel/functions";
-import { asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { fipeModelos, veiculos } from "@/db/schema";
 import { rotuloDoMes } from "@/lib/fipe-referencia";
+import { PARES_SUGERIDOS, enderecoVersus } from "@/lib/fipe-versus";
 import { slugify } from "@/lib/slug";
 
 export const FIPE_REVALIDATE_SECONDS = 86_400;
@@ -234,7 +235,10 @@ export async function listarPlacasCacheadas(
       consultadoEm: veiculos.consultadoEm,
     })
     .from(veiculos)
-    .where(gt(veiculos.expiraEm, new Date()))
+    // Sem filtro de validade: a pagina da placa continua no ar (e indexavel)
+    // depois que o cache de 30 dias vence. So entra placa com veiculo
+    // identificado, que e a condicao para a pagina ser indexavel.
+    .where(and(isNotNull(veiculos.marca), isNotNull(veiculos.modelo)))
     .orderBy(desc(veiculos.consultadoEm))
     .offset(offset)
     .limit(limit);
@@ -808,4 +812,43 @@ export async function enderecoFipeDoVeiculo(v: {
     if (familia) return `${raiz}/${slugMarca}/${familia.slugFamilia}`;
   }
   return `${raiz}/${slugMarca}`;
+}
+
+// ─── Comparador de carro contra carro (28/12/2026) ────────────────────────
+
+export type FipeParSugerido = {
+  href: string;
+  a: { marca: string; nome: string };
+  b: { marca: string; nome: string };
+};
+
+/**
+ * Os pares de PARES_SUGERIDOS que existem hoje na FIPE, com o nome de cada
+ * carro. Par com modelo que sumiu fica de fora, em vez de virar link quebrado.
+ */
+export async function paresSugeridosValidos(): Promise<FipeParSugerido[]> {
+  if (!dbOk()) return [];
+
+  // Guardado como as marcas: sem isto, cada pagina de modelo leria do cache
+  // as linhas de umas quinze marcas so para montar meia duzia de links.
+  return lembrar("pares-sugeridos", montarParesSugeridos, (p) => p.length === 0);
+}
+
+async function montarParesSugeridos(): Promise<FipeParSugerido[]> {
+  const pares = await Promise.all(
+    PARES_SUGERIDOS.map(async ([x, y]) => {
+      const [fa, fb] = await Promise.all([
+        buscarFamilia(x.marca, x.modelo),
+        buscarFamilia(y.marca, y.modelo),
+      ]);
+      if (!fa || !fb) return null;
+      return {
+        href: enderecoVersus(x, y),
+        a: { marca: fa.marca, nome: fa.nome },
+        b: { marca: fb.marca, nome: fb.nome },
+      };
+    }),
+  );
+
+  return pares.filter((p): p is FipeParSugerido => p !== null);
 }

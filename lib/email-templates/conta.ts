@@ -50,3 +50,28 @@ export function emailRedefinirSenha(url: string, nome?: string): Corpo {
     text: `Redefina sua senha no ${SITE_NAME}: ${url}\n\nO link vale por 1 hora. ${NAO_FOI_VOCE}`,
   };
 }
+
+export function emailApagarConta(url: string, nome?: string): Corpo {
+  const primeiro = primeiroNome(nome);
+
+  return {
+    subject: `Confirme a exclusão da sua conta no ${SITE_NAME}`,
+    html: layoutEmail({
+      preheader: "Falta um clique para apagar sua conta.",
+      titulo: "Apagar sua conta",
+      paragrafos: [
+        primeiro ? `Olá, ${primeiro}.` : "Olá.",
+        "Recebemos um pedido para apagar a sua conta no RevelaPlaca. Clique no botão abaixo para confirmar.",
+        "Ao confirmar, seu cadastro e o histórico do painel deixam de existir. Relatórios já comprados continuam abertos pelo link que enviamos por e-mail, até a data de validade de cada um.",
+      ],
+      botao: { texto: "Apagar minha conta", url },
+      destaque: {
+        tipo: "aviso",
+        texto:
+          "Esta ação <strong>não pode ser desfeita</strong>. O link vale por 24 horas.",
+      },
+      nota: "Se não foi você que pediu isso, ignore este e-mail: a conta continua como está. Vale também trocar a sua senha.",
+    }),
+    text: `Confirme a exclusão da sua conta no ${SITE_NAME}: ${url}\n\nEsta ação não pode ser desfeita. O link vale por 24 horas. Se não foi você que pediu, ignore este e-mail: a conta continua como está.`,
+  };
+}

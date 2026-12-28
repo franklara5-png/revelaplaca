@@ -13,16 +13,22 @@ import { getSiteUrl, SITE_NAME } from "@/lib/site-url";
 import { formatarPlaca, normalizarPlaca, validarPlaca } from "@/lib/placa";
 import {
   buscarOutrosModelo,
-  buscarVeiculoCache,
+  buscarVeiculoGuardado,
+  cacheValido,
   veiculoParaResposta,
 } from "@/lib/veiculos";
 
 type PageProps = {
   params: Promise<{ placa: string }>;
+  searchParams: Promise<{ atualizar?: string }>;
 };
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: PageProps): Promise<Metadata> {
   const { placa: placaParam } = await params;
+  const { atualizar } = await searchParams;
   const placa = normalizarPlaca(placaParam);
 
   if (!validarPlaca(placa)) {
@@ -34,10 +40,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     });
   }
 
-  const cache = await buscarVeiculoCache(placa).catch(() => null);
+  // Registro vencido tambem serve: a ficha (marca, modelo, ano, cor) nao muda
+  // com o tempo. Antes a pagina virava noindex no dia em que o cache de 30
+  // dias vencia e saia do Google um mes depois de entrar.
+  const cache = await buscarVeiculoGuardado(placa).catch(() => null);
   const placaFmt = formatarPlaca(placa);
 
-  if (cache?.marca && cache?.modelo) {
+  if (cache?.marca && cache?.modelo && !atualizar) {
     const ano = cache.anoModelo ?? cache.anoFabricacao ?? "";
     const title = `Placa ${placaFmt} — ${cache.marca} ${cache.modelo} ${ano}`.trim();
     const description = `Consulta gratuita da placa ${placaFmt}: ${cache.marca} ${cache.modelo}${ano ? ` ${ano}` : ""}${cache.cor ? `, cor ${cache.cor}` : ""}. Veja valor FIPE e histórico veicular.`;
@@ -61,17 +70,25 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-export default async function ConsultaVeicularPage({ params }: PageProps) {
+export default async function ConsultaVeicularPage({
+  params,
+  searchParams,
+}: PageProps) {
   const { placa: placaParam } = await params;
+  const { atualizar } = await searchParams;
   const placa = normalizarPlaca(placaParam);
 
   if (!validarPlaca(placa)) {
     notFound();
   }
 
-  const cache = await buscarVeiculoCache(placa).catch(() => null);
+  const cache = await buscarVeiculoGuardado(placa).catch(() => null);
+  const vencido = cache ? !cacheValido(cache) : false;
 
-  if (!cache) {
+  // O portao aparece quando nao ha nada guardado, ou quando a pessoa pediu
+  // para atualizar uma ficha vencida. Com a ficha dentro do prazo o pedido de
+  // atualizar e ignorado: a API devolveria o mesmo cache.
+  if (!cache || (vencido && Boolean(atualizar))) {
     return (
       <div className="px-4 pb-20 pt-28">
         <div className="mx-auto max-w-3xl text-center">
@@ -110,6 +127,8 @@ export default async function ConsultaVeicularPage({ params }: PageProps) {
             dados={dados}
             outrosModelo={outrosModelo}
             fipeHref={fipeHref}
+            consultadoEm={cache.consultadoEm}
+            vencido={vencido}
           />
         </div>
       </div>

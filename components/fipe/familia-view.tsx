@@ -4,6 +4,7 @@ import { Card } from "@/components/ui";
 import {
   ANO_ZERO_KM,
   formatarValorFipe,
+  paresSugeridosValidos,
   slugAnoFipe,
   type FipeFamilia,
 } from "@/lib/fipe";
@@ -37,7 +38,13 @@ export function descricaoFamilia(f: FipeFamilia): string {
 
 type Props = { slugMarca: string; familia: FipeFamilia };
 
-export function FipeFamiliaView({ slugMarca, familia: f }: Props) {
+export async function FipeFamiliaView({ slugMarca, familia: f }: Props) {
+  // Comparacoes prontas em que este modelo aparece (lib/fipe-versus.ts).
+  const trecho = `/${slugMarca}/${f.slugFamilia}`;
+  const comparacoes = (await paresSugeridosValidos().catch(() => [])).filter(
+    (p) => p.href.includes(`${trecho}/`) || p.href.endsWith(trecho),
+  );
+
   const nome = `${f.marca} ${f.nome}`;
   const maisNovo = f.porAno[0];
 
@@ -259,6 +266,32 @@ export function FipeFamiliaView({ slugMarca, familia: f }: Props) {
             </div>
           </section>
         )}
+
+        <section className="mt-12">
+          <h2 className="rp-section-heading text-2xl">
+            Comparar o {f.nome} com outro carro
+          </h2>
+          <ul className="mt-6 flex flex-wrap gap-2">
+            {comparacoes.map((p) => (
+              <li key={p.href}>
+                <Link
+                  href={p.href}
+                  className="rp-card inline-block px-4 py-2 text-sm font-medium text-rp-slate-900"
+                >
+                  {p.a.nome} x {p.b.nome}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link
+                href="/comparar-fipe"
+                className="rp-card inline-block px-4 py-2 text-sm font-semibold text-rp-primary-700"
+              >
+                Escolher outro modelo →
+              </Link>
+            </li>
+          </ul>
+        </section>
 
         <FipeGuiasCompra veiculo={nome} />
 

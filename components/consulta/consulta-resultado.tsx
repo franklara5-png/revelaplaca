@@ -12,6 +12,10 @@ type Props = {
   outrosModelo?: VeiculoCache[];
   /** Endereco da FIPE ja resolvido no servidor (lib/fipe: enderecoFipeDoVeiculo). */
   fipeHref?: string | null;
+  /** Quando o fornecedor foi consultado pela ultima vez. */
+  consultadoEm?: Date | null;
+  /** Ficha com mais de 30 dias: continua no ar, com convite para atualizar. */
+  vencido?: boolean;
 };
 
 function FichaItem({
@@ -37,7 +41,18 @@ export function ConsultaResultado({
   dados,
   outrosModelo = [],
   fipeHref = null,
+  consultadoEm = null,
+  vencido = false,
 }: Props) {
+  const consultadoFmt = consultadoEm
+    ? new Date(consultadoEm).toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        timeZone: "America/Sao_Paulo",
+      })
+    : null;
+
   const ano =
     dados.anoModelo ?? dados.anoFabricacao
       ? [dados.anoFabricacao, dados.anoModelo].filter(Boolean).join("/")
@@ -75,6 +90,25 @@ export function ConsultaResultado({
           <FichaItem label="Segmento" valor={dados.segmento} />
           <FichaItem label="Chassi (parcial)" valor={dados.chassiParcial} />
         </div>
+
+        {consultadoFmt && (
+          <p className="border-t border-rp-slate-100 px-6 py-4 text-sm text-rp-slate-600">
+            Dados consultados em {consultadoFmt}.
+            {vencido && (
+              <>
+                {" "}
+                O valor FIPE pode ter mudado desde então.{" "}
+                <Link
+                  href={`/consulta/${placa}?atualizar=1`}
+                  rel="nofollow"
+                  className="font-semibold text-rp-primary-700 hover:underline"
+                >
+                  Atualizar a consulta
+                </Link>
+              </>
+            )}
+          </p>
+        )}
       </Card>
 
       <Card>

@@ -30,6 +30,31 @@ export async function buscarVeiculoCache(
   return registro ?? null;
 }
 
+/**
+ * O registro da placa, vencido ou nao.
+ *
+ * A pagina /consulta/[placa] usa este, e nao o buscarVeiculoCache: marca,
+ * modelo, ano e cor nao mudam com o tempo, entao a ficha continua valendo
+ * depois dos 30 dias. Antes a pagina caia de volta no portao (noindex) no dia
+ * em que o cache vencia e saia do Google um mes depois de entrar.
+ *
+ * Quem decide se vale gastar uma chamada ao fornecedor continua sendo o
+ * buscarVeiculoCache, que so aceita registro dentro do prazo.
+ */
+export async function buscarVeiculoGuardado(
+  placa: string,
+): Promise<VeiculoCache | null> {
+  if (!process.env.DATABASE_URL) return null;
+
+  const [registro] = await getDb()
+    .select()
+    .from(veiculos)
+    .where(eq(veiculos.placa, placa))
+    .limit(1);
+
+  return registro ?? null;
+}
+
 export async function buscarOutrosModelo(
   modelo: string,
   placaAtual: string,
@@ -44,7 +69,6 @@ export async function buscarOutrosModelo(
       and(
         eq(veiculos.modelo, modelo),
         ne(veiculos.placa, placaAtual),
-        gt(veiculos.expiraEm, new Date()),
       ),
     )
     .orderBy(desc(veiculos.consultadoEm))

@@ -7,6 +7,7 @@ const FOOTER_LINKS = [
   { href: "/consulta-veicular-gratis", label: "Consulta veicular grátis" },
   { href: "/guia-compra-carro-usado", label: "Guia de compra" },
   { href: "/tabela-fipe", label: "Tabela FIPE" },
+  { href: "/comparar-fipe", label: "Comparar carros na FIPE" },
   { href: "/converter-placa-mercosul", label: "Converter placa Mercosul" },
   { href: "/simulador-financiamento-veiculo", label: "Simulador de financiamento" },
   { href: "/fontes", label: "Fontes de dados" },

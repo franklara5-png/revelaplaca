@@ -6,6 +6,7 @@ import {
   listarMarcas,
   listarModelosPorMarca,
   listarPlacasCacheadas,
+  paresSugeridosValidos,
 } from "@/lib/fipe";
 import { listarPostsBlog } from "@/lib/blog";
 
@@ -57,6 +58,14 @@ async function montarTodasUrls(): Promise<SitemapItem[]> {
     changeFrequency: "monthly",
   });
   urls.push({ loc: "/tabela-fipe", priority: 0.9, changeFrequency: "weekly" });
+
+  // Comparador: a pagina da ferramenta e as comparacoes prontas. As demais
+  // combinacoes existem (o seletor leva a elas), mas so as escolhidas a mao
+  // entram aqui: sao 740 modelos, e todas as duplas dariam 270 mil enderecos.
+  urls.push({ loc: "/comparar-fipe", priority: 0.8, changeFrequency: "monthly" });
+  for (const par of await paresSugeridosValidos().catch(() => [])) {
+    urls.push({ loc: par.href, priority: 0.6, changeFrequency: "monthly" });
+  }
 
   const marcas = await listarMarcas();
   for (const marca of marcas) {

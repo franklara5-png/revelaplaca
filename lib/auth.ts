@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 import { sendEmail } from "@/lib/email";
 import {
+  emailApagarConta,
   emailRedefinirSenha,
   emailVerificarEndereco,
 } from "@/lib/email-templates/conta";
@@ -44,6 +45,23 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => {
       const corpo = emailVerificarEndereco(url, user.name);
       await sendEmail({ to: user.email, ...corpo });
+    },
+  },
+
+  // Apagar a propria conta (painel > Minha conta). Sempre com confirmacao por
+  // e-mail: serve igual para quem entrou com senha e para quem entrou com o
+  // Google (que nao tem senha para digitar), e um clique errado ou uma sessao
+  // esquecida aberta no computador de outra pessoa nao apaga nada sozinho.
+  //
+  // Sessoes e logins somem junto (cascade). Pedidos e consultas ficam, sem o
+  // vinculo com a conta (user_id vira nulo): pedido pago e registro fiscal.
+  user: {
+    deleteUser: {
+      enabled: true,
+      sendDeleteAccountVerification: async ({ user, url }) => {
+        const corpo = emailApagarConta(url, user.name);
+        await sendEmail({ to: user.email, ...corpo });
+      },
     },
   },
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CATEGORY_LABELS, type BlogPostMeta } from "@/lib/blog";
 import { formatarDataPost } from "@/lib/blog/data-post";
+import { CapaPost } from "./capa-post";
 
 export function PostHeader({ post }: { post: BlogPostMeta }) {
   return (
@@ -38,6 +39,12 @@ export function PostHeader({ post }: { post: BlogPostMeta }) {
           </>
         )}
       </div>
+      <CapaPost
+        slug={post.slug}
+        category={post.category}
+        variante="topo"
+        className="mt-8 rounded-[var(--rp-radius)]"
+      />
     </header>
   );
 }

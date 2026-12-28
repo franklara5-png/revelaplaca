@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { eq, gt, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { veiculos } from "@/db/schema";
@@ -27,7 +27,7 @@ export async function GET(_request: Request, { params }: Props) {
         const [row] = await db
           .select()
           .from(veiculos)
-          .where(and(eq(veiculos.placa, placa), gt(veiculos.expiraEm, new Date())))
+          .where(eq(veiculos.placa, placa))
           .limit(1);
         return row ?? null;
       })()

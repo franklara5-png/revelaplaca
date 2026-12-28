@@ -12,7 +12,7 @@ export const metadata = getSeoMetadata({
 export default function PrivacidadePage() {
   return (
     <LegalLayout title="Política de privacidade">
-      <p className="text-sm text-rp-slate-500">Última atualização: março de 2026</p>
+      <p className="text-sm text-rp-slate-500">Última atualização: dezembro de 2026</p>
 
       <h2>1. Compromisso com a LGPD</h2>
       <p>
@@ -73,7 +73,16 @@ export default function PrivacidadePage() {
 
       <h2>7. Retenção</h2>
       <ul>
-        <li>Cache de consulta básica: até 30 dias.</li>
+        <li>
+          Ficha básica do veículo (marca, modelo, ano, cor e município, sem
+          dado do proprietário): fica guardada e aparece na página pública da
+          placa. Depois de 30 dias a página avisa a data da consulta e oferece
+          atualizar.
+        </li>
+        <li>
+          Conta de cliente: até você apagar. A exclusão é feita no painel, em
+          &quot;Nome, senha e conta&quot;, com confirmação por e-mail.
+        </li>
         <li>Relatório pago: acesso por 90 dias via link; registros de pedido conforme obrigação fiscal.</li>
         <li>Logs de consulta: período necessário para segurança e estatísticas reais.</li>
       </ul>
@@ -81,9 +90,10 @@ export default function PrivacidadePage() {
       <h2>8. Seus direitos</h2>
       <p>
         Você pode solicitar confirmação de tratamento, correção, eliminação ou
-        informações sobre compartilhamento, nos termos da LGPD. Como o acesso ao
-        relatório é por link mágico sem conta, identifique-se pelo e-mail usado
-        no checkout ao entrar em contato.
+        informações sobre compartilhamento, nos termos da LGPD. Quem tem conta
+        pode corrigir o nome e apagar a conta direto no painel. O relatório
+        também abre por link, sem conta: nesse caso, identifique-se pelo e-mail
+        usado no checkout ao entrar em contato.
       </p>
 
       <h2>9. Segurança</h2>
